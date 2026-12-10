@@ -1,0 +1,1198 @@
+/**
+ * TygaZen SDK for the web — TypeScript declarations.
+ *
+ * WHY THIS FILE EXISTS AND WHAT IT IS NOT. The published package is an obfuscated
+ * build with no source, which is deliberate. A declaration file is the one thing that
+ * can give a consumer completion, signatures and type-checking WITHOUT shipping the
+ * implementation — the same pattern the oddsockets SDKs use on npm (one minified
+ * bundle plus one .d.ts). It describes the surface; it reveals no logic.
+ *
+ * IT DESCRIBES THE SHIPPED BUNDLE, NOT THE SOURCE TREE, and that distinction is the
+ * whole reason this is hand-written rather than generated. If you add to src/index.js,
+ * this does not change until the artifact does.
+ *
+ * THAT RULE HAS A SECOND HALF, AND 0.3.0 FOUND IT. Through 0.3.0 this header said
+ * TygaZen.Progress was not in the published dist and so would not be declared — and
+ * claimed that was "verified by importing the installed package in node and enumerating
+ * its keys". It was not: 0.3.0's entry throws ERR_MODULE_NOT_FOUND before any keys
+ * exist, because the files allowlist omitted dist/progress/ while dist/index.js
+ * statically re-exports it (BUG-2026-1030-0220). Withholding types was defensible;
+ * withholding the RUNTIME to match broke every entry. Keeping a declaration behind an
+ * artifact is right. Trimming the artifact to match the declarations is not — and
+ * asserting a measurement I had not taken is how a sound rule produced a dead package.
+ *
+ * Progress is declared below and dist/progress/ ships. scripts/verify-pack.cjs imports
+ * the tarball, so this file and the artifact can no longer disagree quietly.
+ */
+
+/**
+ * A part value, and the reason it is not `string`.
+ *
+ * THREE STATES, NOT TWO:
+ *   "variant07"   CHOSEN — the player picked it
+ *   null          OFF — the player explicitly does not want one ("no hat"; on hair, bald)
+ *   absent        ABSENT — let the seed decide
+ *
+ * `null` and absent are DIFFERENT. Collapsing them paints a part on a player who
+ * removed it, and you will not see it happen because the seed deals something
+ * plausible. A boolean plus a string cannot hold three states — that is the actual
+ * root cause of BUG-2026-1029-0006, -0009 and -0010, which were the same mistake in a
+ * parser, a writer and a renderer. Written as `string | null` with the key optional so
+ * the type system carries the distinction instead of a comment.
+ */
+export type PartValue = string | null;
+
+/** The parts-and-colours description of one tygazen's 2D pixel face. */
+export interface PixelConfig {
+  /** Decides every unpinned part. Change it and the whole face changes. */
+  seed?: string;
+  /** Pinned part choices by group ("hair", "eyes", "hat", …). See {@link PartValue}. */
+  parts?: Record<string, PartValue>;
+  /** Pinned colours by group, 6-hex without a leading `#`. */
+  colors?: Record<string, string>;
+  /**
+   * Probability overrides 0..100 for the groups the reference draws behind a bool
+   * (hat, glasses, beard, accessories). 0 means "do not draw". Hair is NOT one of
+   * these: off for hair is a null in `parts`.
+   */
+  probabilities?: Record<string, number>;
+}
+
+// ---- BODIES (0.23.0) ----------------------------------------------------------------------------
+/** A body kind a Tygazen can show. The ids are this SDK's own names: never put them on the wire. */
+export type BodyKindId = 'face2d' | 'voxel';
+export interface BodyKind { readonly id: BodyKindId; readonly label: string }
+
+/** The voxel body's picks ('#rrggbb'). A missing colour comes from the seed; a missing sole follows the shoe. */
+export interface BodyPicks {
+  pants?: string;
+  shoe?: string;
+  /** Set only to override the sole rule; chooseBody (the voxel entry) drops it when the shoe changes. */
+  sole?: string;
+  accent?: string;
+  /** What the back carries: the citizen id as a QR (default) or the pixel tag. */
+  idTag?: 'qr' | 'pixel';
+}
+
+/** Every response from the game center, success or failure, has this shape. */
+export interface Envelope<T = unknown> {
+  /** True only when the request succeeded AND the body parsed as JSON. */
+  ok: boolean;
+  status?: number;
+  /** `''` when ok. {@link NOT_LIVE} when the route is not deployed. */
+  error: string;
+  data: T | null;
+}
+
+/**
+ * The route exists in the SDK but not yet on the host it was called against — a 404,
+ * or a 200 that returned a page rather than JSON. Distinct from a real refusal: treat
+ * it as "not shipped yet", never as "no such member".
+ */
+export const NOT_LIVE: 'not_live';
+
+export interface TygaZenConfig {
+  /** Default `https://tygazen.com`. */
+  gameCenterUrl?: string;
+  /** Your title's slug, sent as `X-TygaZen-Title` on every call. */
+  titleSlug?: string;
+  publicClientId?: string;
+  /** Your backend, which holds the key. Clip telemetry is disabled without it. */
+  clipsProxyUrl?: string;
+  /** Your backend. The roster is the one surface needing a key — never put one in a page. */
+  rosterProxyUrl?: string;
+  /** Base only; the client appends everything after `/api/v1/progress`. READS only. */
+  progressProxyUrl?: string;
+  /**
+   * READS only, a BASE: the client appends everything after `/api/v1/news`. Facts are
+   * posted server-to-server by your backend with a `vgk_` key scoped `progress`.
+   */
+  newsProxyUrl?: string;
+  /** READS only, a BASE: the client appends `/<personaKey>/care` (Care) and `/<personaKey>/standing` (Founders). Server-side use passes `{ gameKey }`. */
+  careProxyUrl?: string;
+  /**
+   * READS only, a BASE: the client appends everything after `/api/v1/founders` (`''` for the wall,
+   * `/lookup?...` for the lookup). Without it, and without `{ gameKey }`, `Founders.wall` reads the
+   * keyless `/api/v1/founders/public?title=<titleSlug>`.
+   */
+  foundersProxyUrl?: string;
+  /**
+   * READS only, a BASE: the client appends everything after `/api/v1/title` (`/config?...`). Without
+   * it, and without `{ gameKey }`, `Title.config` reads the keyless `/api/v1/title/config/public?title=<titleSlug>`.
+   */
+  titleProxyUrl?: string;
+  /** READS only, a BASE: the client appends `/<personaKey>/room`. Server-side use passes `{ gameKey }`. */
+  roomsProxyUrl?: string;
+  /** A BASE: everything after /api/v1/graph is appended. Your proxy sets personaKey to its own signed-in player. */
+  graphProxyUrl?: string;
+  /** Presence only: what a member's status channel name starts with. Leave unset unless the game center tells you otherwise. */
+  presenceChannelPrefix?: string;
+  /** The game's OWN player token (guest or account JWT), sent as Authorization: Bearer on every *ProxyUrl call.
+   *  A function is asked on every call, so a token that lands later or is refreshed is picked up. Never a game key. */
+  playerToken?: string | (() => string | null | undefined) | null;
+  /** Record clip footage from your canvas (after the player's yes, while a Tygazen is signed in). Default false. */
+  clipsRecord?: boolean;
+  /** The canvas the game draws to, or a CSS selector for it. */
+  clipsCanvas?: HTMLCanvasElement | string;
+  /** Your master audio node (before destination), to put the game's sound in clips. Omit for silent clips. */
+  clipsAudioNode?: AudioNode;
+  /** Recording frame rate. Default 30. */
+  clipsRecordFps?: number;
+}
+
+/** The signed-in member, as held locally. Key your own rows on the personaKey from the server, never on `handle`. */
+export interface Player {
+  id: string;
+  handle: string;
+}
+
+/** One question from the hub's human check: show `question`, and `options` as buttons. */
+export interface HumanCheck {
+  /** Opaque. Send it back with the answer. Good for ONE send, right or wrong. */
+  token: string;
+  question: string;
+  /** Six words; exactly one answers the question. Send the tapped word back verbatim. */
+  options: string[];
+}
+
+/** The player's answer: the question's token and the word they tapped. */
+export interface HumanCheckAnswer { token: string; answer: string; }
+
+/**
+ * What `Signup.humanCheck()` returns. `check` is null when the check is off, and also
+ * when the read failed (a hub without the route answers `not_live`): show nothing, send
+ * without an answer, and the hub decides. `required` is true when a send with no answer
+ * is refused (`reason: 'check_required'`).
+ */
+export type HumanCheckRead =
+  | { ok: true; mode: 'off' | 'optional' | 'enforce'; required: boolean; check: HumanCheck | null }
+  | { ok: false; status?: number; error: string; required: false; check: null };
+
+export interface ClaimFields {
+  handle: string;
+  email: string;
+  /** ISO `YYYY-MM-DD`. The hub enforces 18+. */
+  dateOfBirth: string;
+  country: string;
+  pixel?: PixelConfig;
+  /**
+   * The way back (FEAT-2026-1026-0090): an https URL on this title's registered origin.
+   * The hub validates it at claim time and the magic link lands the player on it with
+   * `?tz_code=`, which the title's backend redeems at POST /api/v1/players/exchange.
+   * Omit for a claim that should end on the hub.
+   */
+  returnUrl?: string;
+  /** The player's answer to `Signup.humanCheck()`. Omit when no question was shown. */
+  check?: HumanCheckAnswer;
+  /**
+   * The guest this sign-up carries: the `signupToken` your SERVER got from
+   * `POST /api/v1/players/guest` (signup key, never in a page). Sent as `guest` on the claim; the
+   * member is then made with the guest's own personaKey. A bad, expired, spent or other-title
+   * token is refused with `field: 'guest'` and a `reason`, never ignored.
+   */
+  guestToken?: string;
+}
+
+/**
+ * A refused claim carries what the hub said: `error` is the hub's own message when it gave
+ * one (otherwise the transport's status text), `status` the HTTP status, and `field` /
+ * `reason` name what was refused (for example `date_of_birth` / `under_age`).
+ *
+ * A refused human check is `field: 'check'` with `reason` one of `check_required`,
+ * `check_wrong`, `check_expired`, `check_used` (HTTP 400, and `check` holds the NEXT
+ * question to show) or `check_locked` (HTTP 429 with `retryIn`, too many wrong answers
+ * from this network today). `reason: 'too_many_attempts'` (HTTP 429 with `retryIn`) is
+ * the hub's ceiling on links asked for from one network.
+ */
+/** What `Signup.status()` and `Signup.waitForClaim()` answer. */
+export type ClaimStatus =
+  | { ok: true; status: 'pending' | 'claimed' | 'expired';
+      player?: { personaKey: string; handle: string };
+      /** One-use, for your server. Present on `claimed` when a title opened the poll. */
+      code?: string; codeTtlMs?: number }
+  | { ok: false; step: 'status'; error?: string; status?: number; reason?: string };
+
+export type ClaimResult =
+  | { ok: true; sentTo?: string;
+      /** The token for `Signup.status()` / `Signup.waitForClaim()`. Needs game center 1.0.385. */
+      poll?: string }
+  | { ok: false; step: 'handle' | 'claim'; error?: string; status?: number; field?: string; reason?: string; retryIn?: number;
+      /** The next question, when the refusal was about the human check. */
+      check?: HumanCheck };
+
+/** What {@link mount} hands back: it owns the config, you drive it. */
+export interface FaceBuilder {
+  /** The config as it stands right now. */
+  readonly pixel: PixelConfig;
+  /** A fresh seed, keeping pins. Returns the new config. */
+  reroll(): PixelConfig;
+  /** The stock "nobody" face. Returns the new config. */
+  placeholder(): PixelConfig;
+  /**
+   * Replace the whole config without a remount (so the open tab and preview do not
+   * flash) — e.g. apply an on-device face-detection result. Returns the new config.
+   */
+  set(next: PixelConfig): PixelConfig;
+  /**
+   * Merge a partial config into the current one, deep-merging `parts` and `colors`
+   * so you can change one thing (just a `skinColor`) and keep the rest. Returns the
+   * new config.
+   */
+  update(partial: PixelConfig): PixelConfig;
+  /**
+   * Open a named tab from outside: "skin" | "hair" | "eyes" | "mouth" | "clothing" |
+   * "beard" | "hat" | "glasses" | "accessories". An unknown id is a no-op.
+   */
+  openTab(group: string): void;
+  /** Checks the handle, then claims. The builder supplies `pixel`. */
+  claim(fields: Omit<ClaimFields, 'pixel'>): Promise<ClaimResult>;
+}
+
+export interface MountOptions {
+  pixel?: PixelConfig;
+  /** The guest this sign-up carries (see {@link ClaimFields.guestToken}); the builder's claim() sends it unless the claim names its own. */
+  guestToken?: string;
+  onChange?: (next: PixelConfig, label?: string, tabId?: string) => void;
+  /**
+   * The 3D steps (0.25.0), opt-in: the '@tygaria/tygazen/voxel' module
+   * (`import * as voxel from '@tygaria/tygazen/voxel'`, or the /voxel/browser bundle). With it
+   * the wizard gains Unity's Body and Reveal steps and mount() answers a {@link WizardBuilder}.
+   * Without it (or with a voxel entry older than 0.25.0) mount() is exactly 0.24.0. The main
+   * bundle never carries the builder: you pass it in.
+   */
+  voxel?: unknown;
+  /** three.js, the game's own (`import * as THREE from 'three'`). Needs WebGLRenderer. Without it the 3D steps
+   *  show the flat face and the Reveal goes straight on to Done (Unity: no rig to morph into). */
+  THREE?: any;
+  /** three's GLTFLoader class (three/addons/loaders/GLTFLoader.js), to load the rig. */
+  GLTFLoader?: new () => { loadAsync(url: string): Promise<any> };
+  /** Where the rig GLB is (default the voxel entry's RIG_URL, the CDN copy). */
+  rigUrl?: string;
+  /** An already-loaded rig GLTF; skips the fetch. */
+  gltf?: any;
+  /**
+   * The Reveal with no motion: the morph jumps straight to the wave (Unity `WizardScreen.ReducedMotion`, Godot
+   * `reduced_motion`). Default: the page's `prefers-reduced-motion`.
+   */
+  reducedMotion?: boolean;
+  /** The 2D|3D chip to open on (Unity `BodyKind`). Default: the look kept on this device, else 'face2d'. */
+  bodyKind?: BodyKindId;
+  /** The voxel picks to open on (Unity `BodyPicks`), over the kept ones. */
+  bodyPicks?: BodyPicks;
+  /** Every step change, after the step has drawn (Unity `WizardController.Changed`). */
+  onStep?: (step: WizardStep, builder: WizardBuilder) => void;
+  /** Where the look is kept (default localStorage), and under which key (default 'tygazen.look'). */
+  storage?: { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void };
+  lookKey?: string;
+}
+
+/**
+ * The wizard's steps, Unity's `WizardStep` names. The web wizard walks
+ * Customise -> Body (3D) -> Handle -> Reveal (3D, a new claim) -> Done. Handle is YOUR step: the handle,
+ * the claim and the inbox are your page's UI; call `claimed()` when the link has been opened.
+ */
+export type WizardStep = 'Customise' | 'Body' | 'Handle' | 'Reveal' | 'Done';
+
+/** What `Signup.mount(el, { voxel })` answers: the 0.24.0 face builder plus Unity's WizardController verbs. */
+export interface WizardBuilder extends FaceBuilder {
+  readonly step: WizardStep;
+  /** The steps for the kind the chip shows, in order: 3D adds Body and Reveal. */
+  readonly steps: WizardStep[];
+  readonly bodyKind: BodyKindId;
+  readonly bodyPicks: BodyPicks;
+  readonly is3D: boolean;
+  /** True once Done wrote the look on this device. */
+  readonly saved: boolean;
+  /** The 2D|3D chip. An unknown id is ignored. */
+  setBodyKind(id: BodyKindId | string): void;
+  /** One body pick; a new shoe drops the sole (the sole follows the shoe). */
+  chooseBody(key: keyof BodyPicks, value: string): void;
+  /** Next on Customise: Body when 3D, else Handle. */
+  customiseNext(): void;
+  /** Next on Body: Handle. */
+  bodyNext(): void;
+  /** The link was opened: the Reveal for a new 3D Tygazen, else Done. `viaCode`: a code sign-in, no Reveal. */
+  claimed(opts?: { viaCode?: boolean }): void;
+  /** End the Reveal now (the body shows, idling) and go to Done. */
+  skipReveal(): void;
+  /** Unity's Back: Handle -> Body (3D) or Customise, Body -> Customise; on the Reveal it skips. */
+  back(): void;
+  /** Keep the face and the look ({ kind, bodies }) on this device now. True when the look was written. */
+  save(): boolean;
+  /** blender's look editor while on Body (the voxel entry's Customiser), else null. */
+  readonly customiser: { state: any; recipe(): any; select(tab: string): void; settled(): Promise<void> } | null;
+  /** The morph once the Reveal has started, else null. */
+  readonly reveal: { finished: Promise<void>; readonly done: boolean; readonly phase: string; readonly t: number; skip(): unknown } | null;
+  /** The 3D preview: null until a step needs it. */
+  readonly stage: { ready: boolean; failed: boolean; error: string; canvas: HTMLCanvasElement | null; body: any } | null;
+  /** Resolves when the step has drawn (on the Reveal, when the morph has finished). */
+  settled(): Promise<unknown>;
+  /** Stop the 3D preview and free its renderer. */
+  dispose(): void;
+}
+
+/** Low-level HTTP against the game center. `TygaZen.init` builds one for you. */
+export declare class GameCenterClient {
+  constructor(config: TygaZenConfig);
+  /** `''`, {@link NOT_LIVE}, or `"<status> <statusText>"`. Set by the last call. */
+  lastError: string;
+  headers(extra?: Record<string, string>): Record<string, string>;
+  checkHandle(handle: string): Promise<Envelope<{ available?: boolean; message?: string }>>;
+  /** GET /auth/join/check : the raw read behind `Signup.humanCheck()`. */
+  humanCheck(): Promise<Envelope<{ ok?: boolean; mode?: string; required?: boolean; check?: HumanCheck | null }>>;
+  board(): Promise<Envelope>;
+  claim(fields: ClaimFields): Promise<Envelope<{ ok?: boolean; sentTo?: string; message?: string; field?: string }>>;
+  resend(email: string, opts?: { check?: HumanCheckAnswer }): Promise<Envelope>;
+  /** POST /auth/join/login : a returning member's sign-in link, carrying the way back. */
+  login(email: string, opts?: { returnUrl?: string; check?: HumanCheckAnswer }): Promise<Envelope<{ ok?: boolean; sentTo?: string; message?: string; field?: string; reason?: string }>>;
+  /** GET /auth/join/status?poll= . Takes the poll TOKEN; anything else is refused locally as `poll_required`. */
+  claimStatus(poll: string): Promise<Envelope<{ ok?: boolean; status?: 'pending' | 'claimed' | 'expired'; player?: { personaKey: string; handle: string }; code?: string; codeTtlMs?: number; reason?: string }>>;
+  face(handle: string): Promise<Envelope>;
+}
+
+/** Local record of who is signed in. Survives a reload; returns a guest rather than throwing when storage is blocked. */
+export declare const Session: {
+  readonly player: Player | null;
+  readonly isGuest: boolean;
+  signIn(player: Player): void;
+  signOut(): void;
+};
+
+/** One page of the persona pool, flattened onto the envelope. */
+export interface RosterPage {
+  ok: boolean;
+  status?: number;
+  error?: string;
+  personas?: unknown[];
+  total?: number;
+  paging?: { nextCursor?: string | null; hasMore?: boolean };
+  [key: string]: unknown;
+}
+
+export interface RosterOptions {
+  band?: number;
+  limit?: number;
+  cursor?: string | null;
+  /** Server-side only. Never pass a key from page JavaScript — use `rosterProxyUrl`. */
+  gameKey?: string;
+  [key: string]: unknown;
+}
+
+/**
+ * Progression's refusal shape. An unconfigured call reports this rather than an empty
+ * board, because an empty board reads to a UI as "nobody has played yet" — which looks
+ * like success and ships.
+ */
+export interface ProgressError {
+  ok: false;
+  error: 'progress-not-configured' | 'transport' | 'http' | 'too-many-pages' | 'country-required';
+  status?: number;
+  detail?: string | null;
+}
+
+/** One progression response. Server fields are spread onto the envelope. */
+export type ProgressResult<T = Record<string, unknown>> =
+  | ({ ok: true; /** The HTTP status, unless the answer carries its own `status` word (clanJoin, clanSeat). */ status?: number | string; /** Always the HTTP status. */ httpStatus?: number } & T)
+  | ProgressError;
+
+export interface ProgressOptions {
+  /** Whatever the TITLE declares, e.g. `season`. Not a fixed enum. */
+  window?: string;
+  country?: string;
+  clan?: string;
+  /** A past period of a period window, by key (e.g. a Monday's YYYY-MM-DD). */
+  period?: string;
+  /**
+   * The board among this member and their friends (mutual follows): `rank` counts among them,
+   * each entry adds `globalRank` (its place on the whole board), and the answer carries
+   * `friendsOf` { personaKey, friends, truncated }. Through a proxy, set it from the session.
+   */
+  friendsOf?: string;
+  /** The player's own place and `radius` rows either side (not with a cursor). */
+  around?: string;
+  radius?: number;
+  limit?: number;
+  cursor?: string | null;
+  /**
+   * SERVER-SIDE ONLY, and there is deliberately no other way in. A score written from a
+   * page is written by whoever has devtools open, so writes are server-to-server with a
+   * `vgk_` key scoped `progress`. From a browser, set `progressProxyUrl` instead.
+   */
+  gameKey?: string;
+}
+
+/** News' refusal shape. An unconfigured call reports this rather than an empty feed. */
+export interface NewsError {
+  ok: false;
+  error: 'news-not-configured' | 'transport' | 'http' | 'poll-id-required';
+  status?: number;
+  detail?: string | null;
+}
+
+/** One news fact. Nothing here says whether a Tygazen is a human or an AI, by design. */
+export interface NewsEvent {
+  id: string;
+  titleSlug: string;
+  eventId: string;
+  kind: 'met' | 'talked' | 'won' | 'fought' | 'traded' | 'claimed' | 'swore' | 'levelled' | 'entered' | 'harvested' | 'completed' | 'changed';
+  personaKey: string;
+  with: Array<{ personaKey: string | null; name: string | null }>;
+  world: string | null;
+  place: string | null;
+  summary: string;
+  source: 'moment' | 'arcade' | 'story' | 'social' | 'trade' | 'system';
+  data: Record<string, unknown> | null;
+  occurredAt: string;
+}
+
+export interface NewsPage {
+  titleSlug: string;
+  schemaVersion: number;
+  servedAt: string;
+  personaKey?: string;
+  count: number;
+  events: NewsEvent[];
+  paging: { limit: number; nextCursor: string | null };
+}
+
+export interface NewsDigest {
+  titleSlug: string;
+  personaKey: string;
+  since: string;
+  until: string;
+  count: number;
+  byKind: Record<string, number>;
+  byTitle: Record<string, number>;
+  latest: NewsEvent[];
+}
+
+export type NewsResult<T> = ({ ok: true; status?: number } & T) | NewsError;
+
+export interface NewsOptions {
+  world?: string;
+  place?: string;
+  kind?: NewsEvent['kind'];
+  /** ISO string or Date. */
+  since?: string | Date;
+  limit?: number;
+  cursor?: string | null;
+  /** SERVER-SIDE ONLY. From a browser, set `newsProxyUrl` instead. */
+  gameKey?: string;
+}
+
+/**
+ * A poll: a question any Tygazen sets up and any Tygazen answers. It binds nothing.
+ * Counts are served; who answered never is. Nothing here says whether the author or a
+ * voter is a human or an AI, by design.
+ */
+export interface NewsPoll {
+  /** The hub's id. Pass this to `News.poll(id)`. */
+  id: string;
+  /** The id the title's server gave the poll when it set it up, or null for one made on the hub. */
+  pollId: string | null;
+  question: string;
+  options: Array<{ key: string; label: string; votes: number }>;
+  /** Answers counted so far, across every option. */
+  votes: number;
+  state: 'open' | 'closed';
+  opensAt: string | null;
+  closesAt: string | null;
+  /** null when the author has opted out of News. */
+  author: { personaKey: string } | null;
+  /** The slug of the title whose server set the poll up, or the hub's own value. */
+  via: string;
+  /** The leading option's key once the poll is closed. null while it runs, on a tie, and when nobody answered. */
+  winner: string | null;
+  /** Where a Tygazen answers it on the hub, in their own session. */
+  voteUrl: string;
+}
+
+export interface NewsPollPage {
+  titleSlug: string;
+  schemaVersion: number;
+  servedAt: string;
+  state: 'open' | 'closed';
+  count: number;
+  polls: NewsPoll[];
+  nextCursor: string | null;
+}
+
+export interface NewsPollRead {
+  titleSlug: string;
+  schemaVersion: number;
+  servedAt: string;
+  poll: NewsPoll;
+}
+
+export interface NewsPollOptions {
+  /** 'open' when omitted. */
+  state?: 'open' | 'closed';
+  /** 'own' = only the polls this title's server set up. */
+  scope?: 'all' | 'own';
+  /** Only this Tygazen's polls. The member id, never a handle. */
+  personaKey?: string;
+  limit?: number;
+  cursor?: string | null;
+  /** SERVER-SIDE ONLY. From a browser, set `newsProxyUrl` instead. */
+  gameKey?: string;
+}
+
+/** A member's responsible-gaming settings. Member-owned, hub-held; titles only read. */
+export interface CareSettings {
+  excluded: boolean;
+  /** The decision: refuse wagering play when true and show `resource`. */
+  mustRefusePlay: boolean;
+  selfExclusion: { until: string | null; permanent: boolean; setAt: string | null } | null;
+  dailyLossCap: { amount: number; currency: 'GOLD'; resetsAt: string } | null;
+  /** A raise or removal waiting its 24 h deferral. */
+  dailyLossCapPending: { amount: number | null; effectiveAt: string } | null;
+  realityCheck: { everyMinutes: number } | null;
+  resource: { name: string; url: string; line: string };
+  updatedAt: string | null;
+}
+
+export interface CareError {
+  ok: false;
+  error: 'care-not-configured' | 'transport' | 'http';
+  status?: number;
+  detail?: string | null;
+}
+
+export type CareResult = ({ ok: true; status?: number; personaKey: string; care: CareSettings } & Record<string, unknown>) | CareError;
+
+export interface CareOptions {
+  /** SERVER-SIDE ONLY. From a browser, set `careProxyUrl` instead. */
+  gameKey?: string;
+}
+
+/**
+ * A Tygazen's early-supporter status (hub FEAT-2026-1208-0067). `founder`: a confirmed wishlist
+ * signup on a title before its launch; `recruiter`: a founder who brought 3 or more people.
+ */
+export interface EarlySupporter {
+  tier: 'founder' | 'recruiter';
+  /** ISO time of the earliest qualifying confirmed signup. */
+  since: string;
+  /** Title slugs the member is an early supporter of, sorted. */
+  titles: string[];
+  /** Present (true) only when the status comes ONLY from test wishlist rows (hub 9 Dec); absent otherwise. */
+  test?: true;
+}
+
+/** A member's standing as the hub serves it (GET /api/v1/players/<personaKey>/standing, schemaVersion 1). */
+export interface Standing {
+  handle: string | null;
+  createdAt: string | null;
+  emailVerified: boolean;
+  ageConfirmed: boolean;
+  banned: boolean;
+  careExcluded: boolean;
+  country: string | null;
+  earlySupporter: EarlySupporter | null;
+}
+
+export interface FoundersError {
+  ok: false;
+  error: 'founders-not-configured' | 'transport' | 'http' | 'malformed' | 'title-required' | 'test-invalid' | 'persona-keys-required' | 'too-many-persona-keys';
+  status?: number;
+  detail?: string | null;
+}
+
+/** An early-supporter status as the wall and lookup serve it (the same shape as `standing.earlySupporter`). */
+export type FounderStatus = EarlySupporter;
+
+/** One row of a founders wall. */
+export interface FounderRow {
+  personaKey: string;
+  handle: string | null;
+  avatarUrl: string | null;
+  country: string | null;
+  tier: 'founder' | 'recruiter';
+  since: string;
+  /** Present (true) only for a member who is a founder on this title only through test rows. */
+  test?: true;
+}
+
+export interface FoundersWallOptions {
+  /** `since` (first founders first, the default) or `newest`. */
+  order?: 'since' | 'newest';
+  /** 1 to 100; the hub defaults to 50 and caps larger values. */
+  limit?: number;
+  /** The `nextCursor` of the previous page. */
+  cursor?: string | null;
+  /**
+   * TEST founders: `'include'` (or true) / `'exclude'` (or false), sent as `?test=`. Keyed reads
+   * default to include, the keyless wall to exclude; a staging build passes `'include'`.
+   */
+  test?: 'include' | 'exclude' | boolean;
+  /** SERVER-SIDE ONLY. From a browser, set `foundersProxyUrl` or read the keyless wall. */
+  gameKey?: string;
+}
+
+export type FoundersWallResult = {
+  ok: true;
+  status?: number;
+  success?: boolean;
+  titleSlug?: string;
+  schemaVersion?: number;
+  servedAt?: string;
+  order?: 'since' | 'newest';
+  /** The mode the hub applied, echoed. */
+  test?: 'include' | 'exclude';
+  /** `test` is how many test founders this wall has, whichever mode was asked for. */
+  count: { founders: number; recruiters: number; total: number; unlinked: number; test: number };
+  rows: FounderRow[];
+  nextCursor: string | null;
+} | FoundersError;
+
+export interface FoundersLookupOptions {
+  /** `'exclude'` (or false) answers null for a test founder. Default include. */
+  test?: 'include' | 'exclude' | boolean;
+  /** SERVER-SIDE ONLY. From a browser, set `foundersProxyUrl`. */
+  gameKey?: string;
+}
+
+/** The title config (hub C5) as served, not reshaped. */
+export interface TitleNotice { id: string; message: string; severity: 'info' | 'warning' | 'maintenance'; url: string | null; startsAt: string | null; endsAt: string | null; active: boolean }
+export interface TitleVersion { latest: string | null; minimum: string | null; storeUrl: string | null }
+export interface TitleUpdate { platform: string; version: string | null; latest: string | null; minimum: string | null; storeUrl: string | null; available: boolean; required: boolean }
+export interface TitleSeason { key: string; id: string | null; name: string | null; startsAt: string; endsAt: string; named: boolean }
+export interface TitleSeasons {
+  current: TitleSeason | null;
+  next: TitleSeason | null;
+  quarter: TitleSeason;
+  windows: { boardKey: string; window: string; kind: string; resetsAt: string; season?: string }[];
+  wars: { board: string; season: string; week: number; seasonWeeks: number; open: boolean; startsAt: string; endsAt: string; nextStartsAt: string | null } | null;
+}
+export interface TitleConfigOptions {
+  /** With `version`, the answer adds `update` for that platform (null when the spec does not list it). */
+  platform?: string;
+  /** Dotted numbers, 1 to 4 parts; anything else is the hub's 400 `bad_version`. */
+  version?: string;
+  /** SERVER-SIDE ONLY. From a browser, set `titleProxyUrl` or read the keyless config. */
+  gameKey?: string;
+}
+export interface TitleError { ok: false; error: 'title-required' | 'transport' | 'http'; status?: number; detail?: string | null }
+export type TitleConfigResult = ({
+  ok: true;
+  status?: number;
+  titleSlug?: string;
+  schemaVersion?: number;
+  servedAt?: string;
+  notice: TitleNotice | null;
+  versions: Record<string, TitleVersion>;
+  switches: Record<string, boolean>;
+  seasons: TitleSeasons;
+  links: { downloadPage?: string; play?: string };
+  /** Only when `platform` (and `version`) were sent. */
+  update?: TitleUpdate | null;
+} & Record<string, unknown>) | TitleError;
+
+/** Guests and members as the hub's /players reads describe them. */
+export interface PlayersError { ok: false; error: 'players-not-configured' | 'device-or-realtime-required' | 'transport' | 'http'; status?: number; detail?: string | null }
+export type PlayerVerifiedResult = { ok: true; status?: number; personaKey: string; handle: string | null; guest: boolean; verified: boolean; schemaVersion?: number; servedAt?: string } | PlayersError;
+export type PlayerResolveResult = { ok: true; status?: number; via: 'device' | 'realtime'; personaKey: string; handle: string | null; guest: boolean; verified: boolean; schemaVersion?: number; servedAt?: string } | PlayersError;
+
+/** One nation's read (GET /boards/:boardKey/nations/:country), served as the hub sends it. */
+export interface NationOptions {
+  /** With it, `me` is that player's { rank, contributed, toNext, today? } in this nation, or null. */
+  personaKey?: string;
+  limit?: number;
+  cursor?: string | null;
+  /** SERVER-SIDE ONLY. From a browser, set `progressProxyUrl`. */
+  gameKey?: string;
+}
+export interface NationsOptions extends ProgressOptions {
+  /** How many `topContributors` each nation carries, 0 to 10 (hub default 3). */
+  top?: number;
+}
+
+/** A Tygazen's appoiint room, as the hub holds it. */
+export interface Room { customerId: string; roomId: string; joinUrl: string | null; ensuredAt: string | null }
+export interface GraphError { ok: false; error: 'graph-not-configured' | 'personaKey-required' | 'targetPersonaKey-required' | 'b-required' | 'transport' | 'http'; status?: number; detail?: string | null }
+export interface GraphNote { favourite: boolean; favouriteAt: string | null; lastVisitedAt: string | null }
+export interface GraphMember { personaKey: string; handle: string; displayName: string; avatarUrl: string | null; madeHere?: boolean; note?: GraphNote | null }
+export interface GraphEnvelope { ok: true; status?: number; success?: boolean; titleSlug?: string; schemaVersion?: number; servedAt?: string }
+export type GraphEdgeResult = (GraphEnvelope & { personaKey: string; targetPersonaKey: string; following: boolean; changed: boolean; friends: boolean }) | GraphError;
+export type GraphListResult = (GraphEnvelope & { personaKey: string; kind: 'friends' | 'followers' | 'following' | 'pending' | 'neighbours'; items: GraphMember[]; nextCursor: string | null; total: number }) | GraphError;
+export type GraphNoteResult = (GraphEnvelope & { personaKey: string; targetPersonaKey: string; note: GraphNote }) | GraphError;
+export type NeighbourEdgeResult = (GraphEnvelope & { personaKey: string; targetPersonaKey: string; neighbours: boolean; changed: boolean; since?: string | null }) | GraphError;
+export type NeighbourRelationResult = (GraphEnvelope & { a: string; b: string; neighbours: boolean; since: string | null }) | GraphError;
+export interface NeighbourChange { id: string; op: 'make' | 'end'; a: string; b: string; by: string; at: string }
+export type NeighbourChangesResult = (GraphEnvelope & { events: NeighbourChange[]; nextCursor: string | null; more: boolean }) | GraphError;
+export type GraphRelationResult = (GraphEnvelope & { a: string; b: string; friends: boolean; aFollowsB: boolean; bFollowsA: boolean }) | GraphError;
+export interface GraphChange { id: string; op: 'follow' | 'unfollow'; personaKey: string; targetPersonaKey: string; at: string }
+export type GraphChangesResult = (GraphEnvelope & { events: GraphChange[]; nextCursor: string | null; more: boolean }) | GraphError;
+export interface GraphOptions { gameKey?: string }
+export interface GraphPageOptions extends GraphOptions { limit?: number; cursor?: string; made?: 'here'; favourites?: boolean; q?: string; sort?: 'personaKey' | 'favourite' | 'lastVisited' }
+export interface RoomsError { ok: false; error: 'rooms-not-configured' | 'transport' | 'http'; status?: number; detail?: string | null }
+export type RoomsResult = { ok: true; status?: number; personaKey?: string; pending: boolean; room: Room | null } | RoomsError;
+
+export interface PresenceError { ok: false; error: 'presence-not-configured' | 'me-required' | 'identity-mismatch' | 'client' | 'transport' | 'stopped'; detail?: string | null }
+/** What a title says about its player. `status` is free text; 'online' when not given. */
+export interface PresenceStatusFields { status?: string; gameId?: string; roomId?: string; joinable?: boolean; meta?: Record<string, unknown> }
+export interface PresenceStatus { status: string; gameId: string | null; roomId: string | null; joinable: boolean; meta: Record<string, unknown> | null }
+/** One watched friend. Not online: `status` 'offline', no game, no room, `joinable` false. */
+export interface PresenceFriend extends PresenceStatus { personaKey: string; online: boolean; statusAt: string | null }
+export interface PresenceFailure { personaKey: string | null; error: 'personaKey-required' | 'transport'; detail?: string }
+/** A personaKey, or { personaKey, channel } when the game center names the channel. */
+export type PresenceWatchItem = string | { personaKey: string; channel?: string };
+/** The realtime client Presence is handed: an @oddsockets/js 2.0.2+ instance holding a player token. */
+export interface PresenceClient {
+  connect(): Promise<unknown>;
+  disconnect(): void;
+  channel(name: string): unknown;
+  on(event: string, fn: (...args: unknown[]) => void): unknown;
+  off(event: string, fn: (...args: unknown[]) => void): unknown;
+  readonly connectionState?: string;
+}
+export interface PresenceStartOptions {
+  /** The signed-in player's personaKey. Must be the identity the player token carries. */
+  me: string;
+  client?: PresenceClient;
+  /** Instead of `client`: the realtime client class and a token provider; Presence then owns the connection. */
+  OddSockets?: new (config: Record<string, unknown>) => PresenceClient;
+  tokenProvider?: () => Promise<unknown>;
+  /** The first status, published before start() answers. Default { status: 'online', gameId: titleSlug }. */
+  status?: PresenceStatusFields;
+  channelPrefix?: string;
+  /** The title's lobby, `lobbyChannel` from the hub's token answer. Joined with presence on and held until stop(): the signal behind the hub's players-online count. */
+  lobbyChannel?: string | null;
+  channelFor?: (personaKey: string) => string;
+  historyCount?: number;
+  /** Re-read every watched friend on a timer. Off unless set; costs one read per friend each time. */
+  reconcileMs?: number;
+}
+export interface PresenceSession {
+  ok: true;
+  me: string;
+  /** How the lobby join went. `joined: false` never stops friends presence. */
+  lobby: { joined: boolean; channel: string | null; error: string | null; detail?: string };
+  setStatus(fields?: PresenceStatusFields): Promise<{ ok: true; status: PresenceStatus } | PresenceError>;
+  /** A friend that could not be watched is always named in `failed`, never dropped. */
+  watch(friends: PresenceWatchItem | PresenceWatchItem[]): Promise<{ ok: boolean; watching: number; failed: PresenceFailure[] } | PresenceError>;
+  unwatch(personaKey: string): Promise<{ ok: true; watching: number } | (PresenceError & { watching: number })>;
+  refresh(): Promise<{ ok: boolean; failed: PresenceFailure[] } | PresenceError>;
+  stop(): Promise<{ ok: true }>;
+  /** null when that personaKey is not watched. */
+  get(personaKey: string): PresenceFriend | null;
+  list(): PresenceFriend[];
+  /** fn(friend) on every change to a watched friend. Returns a function that removes it. */
+  on(fn: (friend: PresenceFriend) => void): () => void;
+}
+
+/** {@link TygaZen.Progress.allPages} — `complete` says whether it reached the end. */
+export type ProgressAllPages = {
+  ok: boolean;
+  entries: unknown[];
+  count?: number;
+  complete: boolean;
+  error?: string;
+  status?: number;
+  detail?: string | null;
+  [key: string]: unknown;
+};
+
+export type ClipFlushStatus = 'disabled' | 'empty' | 'delivered' | 'retry_later' | 'not_live';
+
+export declare const TygaZen: {
+  readonly config: TygaZenConfig | null;
+  readonly client: GameCenterClient | null;
+
+  /** Call once at boot. Returns itself, so it chains. */
+  init(config: TygaZenConfig): typeof TygaZen;
+  /** Set or replace the game's own player token after init (e.g. once sign-in lands). Same as com.tygazen TygaZen.SetPlayerToken. */
+  setPlayerToken(token: string | (() => string | null | undefined) | null): typeof TygaZen;
+
+  Session: typeof Session;
+
+  Events: {
+    on(name: 'faceChanged' | 'signedIn' | string, fn: (arg?: unknown) => void): void;
+    emit(name: string, arg?: unknown): void;
+  };
+
+  Signup: {
+    /** Draw the face builder into an element. With `voxel`, the wizard with Unity's Body and Reveal steps. */
+    mount(el: Element, opts: MountOptions & { voxel: object }): Promise<WizardBuilder>;
+    mount(el: Element, opts?: MountOptions): Promise<FaceBuilder>;
+    /**
+     * Open the hub's own join page in a new tab.
+     *
+     * `returnTo` is accepted and currently DOES NOTHING: the hub sets no return
+     * parameter it reads back (BUG-2026-1028-0042). Do not build a flow on it until
+     * FEAT-2026-1026-0090 ships the one-time-code handoff.
+     */
+    openHub(opts?: { returnTo?: string; /** The guest's signupToken, sent as `&guest=` (needs `titleSlug`). */ guestToken?: string }): void;
+    /** A fresh random config. */
+    newConfig(): PixelConfig;
+    claim(fields: ClaimFields): Promise<ClaimResult>;
+    /**
+     * The hub's human check for claim, login and resend: one question, six words, one tap.
+     * Read one per attempt, show it, and pass `{ token, answer }` as `check`.
+     */
+    humanCheck(): Promise<HumanCheckRead>;
+    /**
+     * The raw envelope, as before. A refused human check is `status` 400 or 429 with
+     * `data.field === 'check'`, and `data.check` holds the next question.
+     */
+    resend(email: string, opts?: { check?: HumanCheckAnswer }): Promise<Envelope>;
+    /**
+     * "Already a Tygazen? Log in" inside a title: one email, your https returnUrl, and
+     * the hub mails a sign-in link that lands the member on it with `?tz_code=`. Unknown
+     * emails answer exactly like known ones (anti-enumeration). Replaces openHub({ returnTo }).
+     */
+    login(email: string, opts?: { returnUrl?: string; check?: HumanCheckAnswer }): Promise<
+      | { ok: true; sentTo?: string; poll?: string }
+      | { ok: false; step: 'login'; error?: string; field?: string; reason?: string; status?: number;
+          /** Seconds until another link may be asked for; present on a 429. */
+          retryIn?: number;
+          /** The next question, when the refusal was about the human check. */
+          check?: HumanCheck }>;
+    /**
+     * One read of the poll from `claim()` or `login()`: has the link been opened? For a
+     * client with no returnUrl to come back to. `claimed` carries `code`, which your SERVER
+     * redeems with its key at `POST /api/v1/players/exchange`, the same as `?tz_code=`.
+     * A claimed poll answers three times, then reads `expired`: keep the first answer.
+     */
+    status(poll: string): Promise<ClaimStatus>;
+    /**
+     * `status()` every `intervalMs` (default 3000, floor 1000) until it is not `pending`,
+     * `timeoutMs` passes (default 15 minutes) or `signal` aborts.
+     */
+    waitForClaim(poll: string, opts?: { intervalMs?: number; timeoutMs?: number; signal?: AbortSignal }): Promise<ClaimStatus>;
+  };
+
+  Avatar: {
+    /** An SVG string for a config. The one drawing primitive. */
+    fromConfig(pixel: PixelConfig): string;
+    /** A `data:image/svg+xml` URI for an `<img src>` or a CSS background. */
+    dataUri(pixel: PixelConfig): string;
+    /** The stock face for someone with no handle yet, desaturated. */
+    placeholder(): string;
+    placeholderConfig(): PixelConfig;
+    /** The signed-in member's own face from local storage, or `null`. */
+    mine(): string | null;
+    /**
+     * @deprecated WITHDRAWN and not coming back. There is no public handle-to-face
+     * lookup; a handle renames and orphans whatever you bound to it. Answers `null`
+     * with one warning. Key on personaKey and read the face from the sign-in handoff
+     * (FEAT-2026-1026-0090) or FEAT-2026-1028-0146.
+     */
+    get(handle: string): Promise<null>;
+    /** @deprecated Withdrawn — see {@link TygaZen.Avatar.get}. */
+    getMany(handles: string[]): Promise<null>;
+
+    /**
+     * The body kinds: [{id:'face2d',label:'2D'},{id:'voxel',label:'3D'}]. Never send the ids to the hub.
+     * Building a body is the '@tygaria/tygazen/voxel' entry (dist/voxel.d.ts).
+     */
+    readonly bodyKinds: readonly BodyKind[];
+    isBodyKind(id: string): id is BodyKindId;
+    /** The picks a voxel body starts on: { idTag: 'qr' }. */
+    readonly defaultBody: Readonly<BodyPicks>;
+  };
+
+  /**
+   * The persona pool, read live — AI-powered opponents, not players. Needs a key, so
+   * it runs from your backend or through your own `rosterProxyUrl`. An unconfigured
+   * call reports an error rather than an empty list, because an empty list reads to a
+   * UI as "nobody is here".
+   */
+  Roster: {
+    list(opts?: RosterOptions): Promise<RosterPage>;
+    get(personaKey: string, opts?: RosterOptions): Promise<RosterPage>;
+    /** Every page, stopping on the first failure and reporting what it had. */
+    all(opts?: RosterOptions): Promise<RosterPage>;
+    scaffolding(text: string): string;
+  };
+
+  /**
+   * Boards, achievements and clans. THE SAME SIX NAMES as TygaZen.Progress in the Unity
+   * package, with the same DTO field names, so a studio shipping both calls one contract
+   * rather than two that drift.
+   *
+   * READS ONLY — there is no submit, and the absence is the design. See
+   * {@link ProgressOptions.gameKey}.
+   */
+  Progress: {
+    /** One page of a board. `boardKey` and `window` are whatever the title declares. */
+    boards(boardKey: string, opts?: ProgressOptions): Promise<ProgressResult>;
+    /** Per-country totals. Each country sums its players' BEST runs, not every run. */
+    nations(boardKey: string, opts?: NationsOptions): Promise<ProgressResult>;
+    /**
+     * ONE nation: { country, nationalScore, nationRank, countries, runners, topScore, seededCount,
+     * count, contributors, me, paging, earnCap, versusNations }, served as the hub sends it
+     * (`me.today` is the day's meter under an earn cap). `country` is two letters, either case;
+     * anything else answers `country-required` and sends nothing. Unity: Progress.Nation.
+     */
+    nation(boardKey: string, country: string, opts?: NationOptions): Promise<ProgressResult>;
+    /** The boards this title declares, so a client discovers rather than hard-codes. */
+    boardList(opts?: ProgressOptions): Promise<ProgressResult>;
+    /** This title's achievement definitions — not one player's awards. */
+    catalogue(opts?: ProgressOptions): Promise<ProgressResult>;
+    /** What one tygazen earned IN THIS TITLE. Key rows on personaKey, never handle. */
+    achievements(personaKey: string, opts?: ProgressOptions): Promise<ProgressResult>;
+    /** One tygazen's progress in this title: best per board, plus the award count. */
+    player(personaKey: string, opts?: ProgressOptions): Promise<ProgressResult>;
+    /** One tygazen's place on one board and window (the "you" row): `of`, and `entry` { rank, score, ts, submits|runs } or null. */
+    playerBoard(personaKey: string, boardKey: string, opts?: ProgressOptions): Promise<ProgressResult>;
+    /** One clan: its roster and its DERIVED score. */
+    clan(clanId: string, opts?: ProgressOptions): Promise<ProgressResult>;
+    /** The clan board for this title's scope. Clans are game-isolated today. */
+    clanTop(opts?: ProgressOptions): Promise<ProgressResult>;
+    /** Browse and search clans. Answers `clans`, `total` and `memberCap`. */
+    clanBrowse(opts?: ProgressOptions & { search?: string; joinType?: 'open' | 'invite' | 'closed' }): Promise<ProgressResult>;
+    /** The clan this tygazen sits in: `clan` is null, or the row with `role`, `position`, `can` (the powers they hold) and `joinedAt`. */
+    clanMine(personaKey: string, opts?: ProgressOptions): Promise<ProgressResult>;
+    /** One clan by its tag. */
+    clanByTag(tag: string, opts?: ProgressOptions): Promise<ProgressResult>;
+    /** The asks to join this tygazen has waiting: `requests[]` with `requestId`, `clanId`, `expiresAt`. */
+    clanMyRequests(personaKey: string, opts?: ProgressOptions): Promise<ProgressResult>;
+    /** The invitations waiting for this tygazen: `invites[]` with `inviteId`, the clan, `fromPersonaKey`. */
+    clanInvites(personaKey: string, opts?: ProgressOptions): Promise<ProgressResult>;
+    /** The asks waiting on a clan, for a member (403 otherwise): `requests[]` with `requestId`, `personaKey`. */
+    clanRequests(clanId: string, byPersonaKey: string, opts?: ProgressOptions): Promise<ProgressResult>;
+    /** A clan's own officer positions: `positions[]` with `positionId`, `name`, `can`, `holders`; plus `positionCap` and `powers`. */
+    clanPositions(clanId: string, opts?: ProgressOptions): Promise<ProgressResult>;
+    /** A clan's silo: `unit`, `total`, `tiers`, `tier`, `maxPerCall`, and `mine` when a tygazen is named. */
+    clanSilo(clanId: string, personaKey?: string, opts?: ProgressOptions): Promise<ProgressResult>;
+    /** CLAN WARS: the clan's war now (war.state 'open' | 'not-entered' | 'between'), its bracket while open, lastResult,
+     *  skirmishPoints and skirmishCap (null = no cap). With `personaKey` (hub 1.0.426): `mine` { personaKey, bestRun
+     *  ({ score, at } | null), skirmishWins, skirmishPoints, skirmishWinsLeft } while a weekend is open, else null.
+     *  Rivals online (hub 1.0.430): each bracket row's `online` (that clan's members in the game now) and `onlineKnown`;
+     *  when onlineKnown is false the rows carry no `online`, so show no number. */
+    clanWar(clanId: string, opts?: ProgressOptions & { personaKey?: string }): Promise<ProgressResult>;
+    /** CLAN WARS: closed wars, newest first, each with its final bracket. limit 1-20. */
+    clanWars(clanId: string, opts?: ProgressOptions & { limit?: number }): Promise<ProgressResult>;
+    /** The gifts waiting for this tygazen: `gifts[]` with `giftId`, `clanId`, `fromPersonaKey`, `type`. */
+    clanGifts(personaKey: string, opts?: ProgressOptions): Promise<ProgressResult>;
+    /** Found a clan; the owner is seated. Answers `clanId`, `tag`, `scope`, `memberCap`. 409 when the tag is taken. The game center does not check name or tag wording: the title does. */
+    clanCreate(clan: { tag: string; name: string; ownerPersonaKey: string; joinType?: 'open' | 'invite' | 'closed'; crest?: object; level?: number; memberCap?: number }, opts?: ProgressOptions): Promise<ProgressResult>;
+    /** Change `name`, `joinType`, `crest`, `level`; name the actor in `byPersonaKey`. `memberCap` only in a server write with no `byPersonaKey`. */
+    clanEdit(clanId: string, changes: Record<string, unknown>, opts?: ProgressOptions): Promise<ProgressResult>;
+    /** Join by the clan's rule: `status` is `joined` (open) or `requested` with `requestId` (invite); closed is 403. `opts.message` rides on an ask. */
+    clanJoin(clanId: string, personaKey: string, opts?: ProgressOptions & { message?: string }): Promise<ProgressResult>;
+    /** Seat a tygazen directly, whatever the join type: the title's own decision. */
+    clanSeat(clanId: string, personaKey: string, opts?: ProgressOptions): Promise<ProgressResult>;
+    /** Leave. An owner who leaves hands the clan on; the last member out removes it. */
+    clanLeave(clanId: string, personaKey: string, opts?: ProgressOptions): Promise<ProgressResult>;
+    /** Hand the clan to another member. */
+    clanTransfer(clanId: string, toPersonaKey: string, byPersonaKey?: string, opts?: ProgressOptions): Promise<ProgressResult>;
+    /** Remove a member. */
+    clanKick(clanId: string, personaKey: string, byPersonaKey: string, opts?: ProgressOptions): Promise<ProgressResult>;
+    /** Remove a clan and its seats. */
+    clanDisband(clanId: string, byPersonaKey?: string, opts?: ProgressOptions): Promise<ProgressResult>;
+    /** Accept an ask to join. */
+    clanRequestAccept(requestId: string, byPersonaKey: string, opts?: ProgressOptions): Promise<ProgressResult>;
+    /** Decline an ask to join. */
+    clanRequestDecline(requestId: string, byPersonaKey: string, opts?: ProgressOptions): Promise<ProgressResult>;
+    /** Withdraw this tygazen's own ask. */
+    clanRequestCancel(requestId: string, personaKey: string, opts?: ProgressOptions): Promise<ProgressResult>;
+    /** Invite a tygazen. */
+    clanInvite(clanId: string, personaKey: string, byPersonaKey: string, opts?: ProgressOptions): Promise<ProgressResult>;
+    /** Answer an invitation; `accept` true seats the tygazen. */
+    clanInviteRespond(inviteId: string, personaKey: string, accept: boolean, opts?: ProgressOptions): Promise<ProgressResult>;
+    /** Make an officer position. Owner only. */
+    clanPositionCreate(clanId: string, position: { name: string; can?: string[] }, byPersonaKey: string, opts?: ProgressOptions): Promise<ProgressResult>;
+    /** Rename a position or change its powers. Owner only. */
+    clanPositionEdit(clanId: string, positionId: string | null, changes: Record<string, unknown>, byPersonaKey: string, opts?: ProgressOptions): Promise<ProgressResult>;
+    /** Remove a position. Owner only. */
+    clanPositionRemove(clanId: string, positionId: string | null, byPersonaKey: string, opts?: ProgressOptions): Promise<ProgressResult>;
+    /** Give a member a position, or take it back with null. */
+    clanAppoint(clanId: string, personaKey: string, positionId: string | null, byPersonaKey: string, opts?: ProgressOptions): Promise<ProgressResult>;
+    /** Add to the clan's silo. `opts.contributionId` makes a retry safe. */
+    clanSiloAdd(clanId: string, personaKey: string, amount: number, opts?: ProgressOptions & { contributionId?: string }): Promise<ProgressResult>;
+    /** CLAN WARS: report a skirmish your server decided; counted once per matchId, only between rival clans of one bracket.
+     *  Over the title's skirmishCap for that winner in this war: `{ counted: false, reason: 'win_cap', cap }` (hub 1.0.426). */
+    clanWarSkirmish(matchId: string, winnerPersonaKey: string, loserPersonaKey: string, opts?: ProgressOptions): Promise<ProgressResult>;
+    /** Send a gift to another member. `opts.type` names it. */
+    clanGiftSend(clanId: string, personaKey: string, byPersonaKey: string, opts?: ProgressOptions & { type?: string }): Promise<ProgressResult>;
+    /** Claim a gift. Once only. */
+    clanGiftClaim(giftId: string, personaKey: string, opts?: ProgressOptions): Promise<ProgressResult>;
+    /**
+     * Every page of a board. STOPS ON THE FIRST FAILED PAGE and reports what it had,
+     * rather than returning a short list that looks complete.
+     */
+    allPages(boardKey: string, opts?: ProgressOptions): Promise<ProgressAllPages>;
+    /** Take a run off every board (kept, undoable). target: exactly one of matchId / personaKey. Server call. */
+    voidScore(target: { matchId?: string; personaKey?: string }, reason?: string, byPersonaKey?: string, opts?: ProgressOptions): Promise<ProgressResult>;
+    /** Put voided runs back. target: exactly one of voidId / matchId / personaKey. */
+    unvoidScore(target: { voidId?: string; matchId?: string; personaKey?: string }, reason?: string, byPersonaKey?: string, opts?: ProgressOptions): Promise<ProgressResult>;
+    /** Voided runs in this title, newest void first. */
+    voided(personaKey?: string, limit?: number, opts?: ProgressOptions): Promise<ProgressResult>;
+    /** Suspend a Tygazen in THIS title from scores, clans or all; until omitted = until lifted. */
+    suspend(personaKey: string, scope: 'scores' | 'clans' | 'ranked' | 'all', opts?: ProgressOptions & { until?: string | Date; reason?: string; byPersonaKey?: string }): Promise<ProgressResult>;
+    /** Lift a suspension; nothing held answers lifted: false. */
+    lift(personaKey: string, opts?: ProgressOptions & { reason?: string; byPersonaKey?: string }): Promise<ProgressResult>;
+    /** Suspensions in this title. */
+    suspensions(opts?: ProgressOptions & { personaKey?: string; active?: boolean }): Promise<ProgressResult>;
+    /** Tygazens whose landed runs sat close to the title's bounds. A ranking, never a verdict. */
+    suspects(opts?: ProgressOptions & { boardKey?: string; days?: number; near?: number }): Promise<ProgressResult>;
+    /** This title's fair-play log, newest first; page with paging.nextCursor. */
+    audit(opts?: ProgressOptions & { personaKey?: string; act?: 'void' | 'unvoid' | 'suspend' | 'lift' | 'versus_settle' | 'versus_undo' }): Promise<ProgressResult>;
+    /** The name to draw for a row: handle, else displayName. */
+    shownName(row: { handle?: string | null; displayName?: string | null } | null | undefined): string;
+    /** 1 VS 1: start or rejoin a match (server call). */
+    versusStart(matchId: string, personaKey: string, durationMs: number, opts?: ProgressOptions): Promise<ProgressResult>;
+    /** 1 VS 1: file this side's result. */
+    versusResult(matchId: string, personaKey: string, result: 'win' | 'loss' | 'draw', scores?: { myScore?: number; oppScore?: number; durationMs?: number }, opts?: ProgressOptions): Promise<ProgressResult>;
+    /** 1 VS 1: the moderator settles a disputed match (outcome = winner personaKey or 'draw'). */
+    versusSettle(matchId: string, outcome: string, reason?: string, byPersonaKey?: string, opts?: ProgressOptions): Promise<ProgressResult>;
+    /** 1 VS 1: the moderator undoes a settled match. */
+    versusUndo(matchId: string, reason?: string, byPersonaKey?: string, opts?: ProgressOptions): Promise<ProgressResult>;
+    /** 1 VS 1: the ladder. */
+    versusLadder(opts?: ProgressOptions & { limit?: number; offset?: number; friendsOf?: string }): Promise<ProgressResult>;
+    /** 1 VS 1: the ladder around a Tygazen. */
+    versusAround(personaKey: string, radius?: number, opts?: ProgressOptions): Promise<ProgressResult>;
+    /** 1 VS 1: one Tygazen's rating and record. */
+    versusPlayer(personaKey: string, opts?: ProgressOptions): Promise<ProgressResult>;
+    /** 1 VS 1: one match. */
+    versusMatch(matchId: string, opts?: ProgressOptions): Promise<ProgressResult>;
+  };
+
+  /** The title's pre-launch wishlist. No key; the title comes from titleSlug. */
+  Wishlist: {
+    signup(email: string, opts?: { country?: string; source?: string; ref?: string; handle?: string; planted?: string }): Promise<{ ok: boolean; error?: string; httpStatus?: number; status?: string | number; id?: string; mailed?: boolean; [k: string]: unknown }>;
+    count(): Promise<{ ok: boolean; error?: string; httpStatus?: number; count?: number; confirmed?: number; goal?: number | null; milestones?: unknown[]; next?: unknown; [k: string]: unknown }>;
+    tree(node?: string): Promise<{ ok: boolean; error?: string; httpStatus?: number; [k: string]: unknown }>;
+    me(id: string): Promise<{ ok: boolean; error?: string; httpStatus?: number; [k: string]: unknown }>;
+  };
+
+  /**
+   * TygaZen News: one news log per Tygazen across every title. READS ONLY; facts are
+   * recorded server-to-server by your backend. Nothing in a response says who is a human
+   * or an AI. See {@link NewsOptions.gameKey}.
+   */
+  News: {
+    /** This title's recent facts, newest first; filter by world, place, kind, since. */
+    recent(opts?: NewsOptions): Promise<NewsResult<NewsPage>>;
+    /** One Tygazen's facts across titles, as actor or co-actor. Key on personaKey. */
+    mine(personaKey: string, opts?: NewsOptions): Promise<NewsResult<NewsPage>>;
+    /** The while-you-were-away read since a moment. */
+    digest(personaKey: string, opts?: Pick<NewsOptions, 'since' | 'gameKey'>): Promise<NewsResult<NewsDigest>>;
+    /** Polls, newest first: open ones unless `state: 'closed'`. Reads only. */
+    polls(opts?: NewsPollOptions): Promise<NewsResult<NewsPollPage>>;
+    /** One poll by the hub's `id`. An empty id is refused locally with 'poll-id-required'. */
+    poll(id: string, opts?: Pick<NewsPollOptions, 'gameKey'>): Promise<NewsResult<NewsPollRead>>;
+  };
+
+  /**
+   * A member's responsible-gaming settings. READ-ONLY; the member sets them on the hub.
+   * `mayWager(result)` is true only for a successful read that says play is allowed.
+   */
+  Care: {
+    get(personaKey: string, opts?: CareOptions): Promise<CareResult>;
+    mayWager(result: CareResult | null | undefined): boolean;
+  };
+
+  /**
+   * A Tygazen's early-supporter status, for a founders edition. The hub's fact; titles only read it.
+   * Reads `/<personaKey>/standing` through `careProxyUrl`, or `{ gameKey }` server-side. A player the
+   * hub does not know (404) resolves null; other failures resolve a {@link FoundersError}.
+   */
+  Founders: {
+    /** `{ tier, since, titles }` for an early supporter, else null. */
+    of(personaKey: string, opts?: CareOptions): Promise<EarlySupporter | null | FoundersError>;
+    /** True for tier founder or recruiter; false for anyone else and for any failed read. */
+    isFounder(personaKey: string, opts?: CareOptions): Promise<boolean>;
+    /** The member's whole standing block, or null for an unknown player. */
+    standing(personaKey: string, opts?: CareOptions): Promise<Standing | null | FoundersError>;
+    /**
+     * The title's founders wall. `{ gameKey }` (server) or `foundersProxyUrl` read the keyed
+     * `/api/v1/founders`; otherwise the keyless `/api/v1/founders/public?title=<titleSlug>`
+     * (spec `founders.publicWall: true`, registered origin only).
+     */
+    wall(opts?: FoundersWallOptions): Promise<FoundersWallResult>;
+    /** `standing.earlySupporter` for up to 200 members, keyed on personaKey. No keyless twin. */
+    lookup(personaKeys: string[], opts?: FoundersLookupOptions): Promise<Record<string, FounderStatus | null> | FoundersError>;
+  };
+
+  /**
+   * The title config: notice, versions, switches, seasons, links (and `update` for a platform +
+   * version). READ ONLY: the notice is written by your server with the key. `{ gameKey }` (server)
+   * or `titleProxyUrl` read `/api/v1/title/config`; otherwise the keyless
+   * `/api/v1/title/config/public?title=<titleSlug>` (spec `client.publicRead: true`).
+   */
+  Title: {
+    config(opts?: TitleConfigOptions): Promise<TitleConfigResult>;
+  };
+
+  /**
+   * Who is behind a personaKey or a device (hub guests). `standing:read`, through `careProxyUrl`
+   * or `{ gameKey }` server-side. Issuing a guest (`POST /api/v1/players/guest`) needs the signup
+   * key and is a server call; it is deliberately not here.
+   */
+  Players: {
+    /** `verified` is true only after the player completed the hub's magic link. 404 (http) for nobody. */
+    verified(personaKey: string, opts?: CareOptions): Promise<PlayerVerifiedResult>;
+    /** Exactly one of `device` (an id your title issued a guest for) or `realtime` (a presence identity). */
+    resolve(by: { device: string } | { realtime: string }, opts?: CareOptions): Promise<PlayerResolveResult>;
+  };
+
+  /** A Tygazen's permanent video room at appoiint, opened through the game center. */
+  Rooms: {
+    /** `pending` true (202) while the hub's outbox has not reached the member; ask again shortly. */
+    open(personaKey: string, opts?: { gameKey?: string }): Promise<RoomsResult>;
+  };
+
+  /** Who follows whom across every Tygazen title (hub /api/v1/graph). Friends are mutual follows. */
+  Graph: {
+    follow(personaKey: string, targetPersonaKey: string, opts?: GraphOptions): Promise<GraphEdgeResult>;
+    unfollow(personaKey: string, targetPersonaKey: string, opts?: GraphOptions): Promise<GraphEdgeResult>;
+    friends(personaKey: string, opts?: GraphPageOptions): Promise<GraphListResult>;
+    followers(personaKey: string, opts?: GraphPageOptions): Promise<GraphListResult>;
+    following(personaKey: string, opts?: GraphPageOptions): Promise<GraphListResult>;
+    relation(a: string, b: string, opts?: GraphOptions): Promise<GraphRelationResult>;
+    changes(opts?: { cursor?: string; gameKey?: string }): Promise<GraphChangesResult>;
+    /** Who follows personaKey without being followed back. */
+    pending(personaKey: string, opts?: GraphPageOptions): Promise<GraphListResult>;
+    /** personaKey's private note about another Tygazen, for this title only. */
+    note(personaKey: string, targetPersonaKey: string, fields: { favourite?: boolean; visited?: true }, opts?: GraphOptions): Promise<GraphNoteResult>;
+    /** Neighbours in THIS title only: not a follow, no notification, no XP, made and ended only by this title. */
+    makeNeighbours(personaKey: string, targetPersonaKey: string, opts?: GraphOptions): Promise<NeighbourEdgeResult>;
+    endNeighbours(personaKey: string, targetPersonaKey: string, opts?: GraphOptions): Promise<NeighbourEdgeResult>;
+    neighbours(personaKey: string, opts?: Omit<GraphPageOptions, 'made'>): Promise<GraphListResult>;
+    neighbourRelation(a: string, b: string, opts?: GraphOptions): Promise<NeighbourRelationResult>;
+    neighbourChanges(opts?: { cursor?: string; gameKey?: string }): Promise<NeighbourChangesResult>;
+  };
+
+  /**
+   * Which friends are online, in which title, and whether they can be joined. start() comes
+   * online and answers a session; an unconfigured call answers 'presence-not-configured',
+   * never an empty list.
+   */
+  Presence: {
+    start(opts: PresenceStartOptions): Promise<PresenceSession | PresenceError>;
+  };
+
+  Clips: {
+    /** False unless the config names a transport. Every call below is then inert. */
+    readonly enabled: boolean;
+    track(eventName: string, meta?: Record<string, unknown>): void;
+    /** The standard clip: 5.0 s, the moment at second 3.0 (3 s before the call, 2 s after). */
+    clipMoment(eventName: string, meta?: Record<string, unknown>): void;
+    /** Your own window: `start` is negative for "began this many seconds ago"; `duration` in seconds. */
+    clipMoment(eventName: string, start: number, duration: number, meta?: Record<string, unknown>): void;
+    flush(): Promise<{ status: ClipFlushStatus }>;
+    /** The player's answer for this game: 'unknown' until asked. Nothing is recorded before 'yes'. */
+    readonly consent: 'unknown' | 'yes' | 'no';
+    /** True once the player said yes (and has not turned it off). */
+    readonly recordingAllowed: boolean;
+    /** Ask once with the GameKlipz card. Answered already: resolves at once; a guest: false. */
+    askConsent(): Promise<boolean>;
+    /** True while footage is being kept. Always false until the browser recorder ships. */
+    readonly recording: boolean;
+    /** The player's answer (e.g. your settings switch): kept, and reported to the game center. Same call as com.tygazen TygaZen.Clips.SetRecording. */
+    setRecording(on: boolean): typeof TygaZen;
+  };
+
+  NOT_LIVE: typeof NOT_LIVE;
+};
+
+export declare const BODY_KINDS: readonly BodyKind[];
+export declare const FACE_2D: 'face2d';
+export declare const VOXEL: 'voxel';
+export declare const DEFAULT_BODY: Readonly<BodyPicks>;
+export declare function isBodyKind(id: string): id is BodyKindId;
+
+export default TygaZen;

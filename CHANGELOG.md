@@ -1,0 +1,821 @@
+# Changelog
+
+## Unreleased
+
+- Hub tygazen 1.18.0 (no SDK call changes): `Progress.versusLadder` and `Progress.versusAround` rows now carry
+  `country` (the member's profile country, or null) and `clanTag` (their clan in this title, or null), as board rows do.
+
+## 0.28.0 — 2026-12-09 (friends ranking; period, around, radius on boards)
+
+- New: **`Progress.boards(key, { friendsOf })`** and **`Progress.versusLadder({ friendsOf })`** (hub tygazen 1.17.0,
+  FEAT-2026-1209-0174): the board or ladder among one member and their friends (mutual follows), sent as
+  `?friendsOf=<personaKey>`. `rank` counts among them, each entry adds `globalRank` (its place on the whole board or
+  ladder), and the answer carries `friendsOf: { personaKey, friends, truncated }`. Paging, `around` and the board's own
+  rank mode, window and period all hold among friends. The hub's gates come back as they are: 403
+  `not_a_member_of_this_title`, 404, 400 `friendsOf_invalid`. Through `progressProxyUrl`, your server should set
+  `friendsOf` from the signed-in session, never from the client.
+- New on `Progress.boards`: **`period`** (a past period of a period window, by key), **`around`** and **`radius`**
+  (the player's own place and the rows either side; not with a cursor), which the hub has served since 1.16.0.
+- Unchanged: a call with none of the new options sends exactly the query 0.27.0 sent (test CONTROL).
+
+## 0.27.0 — 2026-12-09 (launch calls: founders wall + lookup, title config, one nation, guests)
+
+- New: **`Founders.wall({ order, limit, cursor, test })`** -> `{ count: { founders, recruiters, total, unlinked, test },
+  rows, nextCursor, order, test }`, a title's early supporters (hub SPRINT-2026-1208-0013). Keyless by default:
+  `GET /api/v1/founders/public?title=<titleSlug>` with `X-TygaZen-Title` (spec `founders.publicWall: true`, registered
+  origin). With `{ gameKey }` (server) it reads the keyed `GET /api/v1/founders` (`standing:read`); with the new
+  `foundersProxyUrl` base it reads `<foundersProxyUrl>?...` and your proxy adds the key. `test: 'include' | 'exclude'`
+  (or `true` / `false`) is sent as `?test=`; anything else is refused locally as `test-invalid`. The keyless wall
+  leaves test founders out unless asked (Cropsicles' staging passes `test: 'include'`).
+- New: **`Founders.lookup(personaKeys, { test })`** -> `{ [personaKey]: { tier, since, titles, test? } | null }`,
+  `GET /api/v1/founders/lookup?personaKeys=a,b` for up to 200 members (deduped; `persona-keys-required` and
+  `too-many-persona-keys` are refused locally). `{ gameKey }` or `foundersProxyUrl + '/lookup'`; there is no keyless
+  lookup, so an unconfigured call answers `founders-not-configured`.
+- `Founders.of` / `isFounder` / `standing` are unchanged; `earlySupporter` may now carry `test: true` (a member who is a
+  founder only through test wishlist rows), typed on `EarlySupporter`.
+- New: **`Title.config({ platform, version })`** -> `{ notice, versions, switches, seasons, links, update? }` (hub C5,
+  FEAT-2026-1128-0149), served as the hub sends it. Same choice as the wall: `{ gameKey }` -> `GET /api/v1/title/config`
+  (any key), `titleProxyUrl` -> `<titleProxyUrl>/config`, else keyless `GET /api/v1/title/config/public?title=<titleSlug>`
+  (spec `client.publicRead: true`). Read only: there is no notice setter in the SDK; your server sends
+  `PUT` / `DELETE /api/v1/title/notice` with a `progress` or `full` key.
+- New: **`Progress.nation(boardKey, country, { personaKey, limit, cursor })`** (FEAT-2026-1209-0080; Unity
+  `Progress.Nation` since 0.6.1), `GET /api/v1/progress/boards/<boardKey>/nations/<CC>` through `progressProxyUrl` or
+  `{ gameKey }`. The code is upper-cased; anything but two letters is refused locally as `country-required`, as in
+  Unity. `earnCap`, `versusNations` and `me.today` are passed through as served.
+- New: **`Progress.nations(boardKey, { top })`** sends `?top=` (0 to 10, 0 included); the hub's 400 for anything else
+  passes through.
+- New: **`Players.verified(personaKey)`** (`GET /api/v1/players/<pk>/verified`) and **`Players.resolve({ device } |
+  { realtime })`** (`GET /api/v1/players/resolve?device=|realtime=`), both `standing:read`, through `careProxyUrl` (the
+  proxy must forward `/verified` and `/resolve`) or `{ gameKey }`. Unconfigured: `players-not-configured`; neither or
+  both of device / realtime: `device-or-realtime-required`. 404 passes through as `{ ok: false, error: 'http', status: 404 }`.
+- New: **the guest's `signupToken` carried into sign-up** (hub FEAT-2026-1209-0077): `Signup.mount(el, { guestToken })`
+  (the builder's `claim()` sends it unless the claim names its own), `Signup.claim({ ..., guestToken })` (sent as
+  `guest` on `POST /auth/join/claim`) and `Signup.openHub({ returnTo, guestToken })` (`&guest=` on `/auth/join`). A
+  refused token comes back as `{ ok: false, field: 'guest', reason }`.
+- Not in the SDK, on purpose: **issuing a guest** (`POST /api/v1/players/guest`) needs the `signup` scope, a write key
+  that never reaches a page; it is documented in the README as a server call.
+- Hub status when this was written (reference page, 2026-12-09): the founders `test` mode, the title config and the
+  guest routes are built on the game center but not yet on QA or prod; the nation read is live on QA and prod.
+- Tests: `test/launch-calls.test.mjs`, 27 fetch-stubbed cases (URL, query and headers exactly, keyed vs proxy vs
+  keyless, the `test` mapping, local refusals that send nothing, error passthrough).
+
+## 0.26.1 — 2026-12-08 (a press held across an editor redraw is no longer lost)
+
+- Fixed: **a lost press in the look editor** (`mountCustomiser`, so also the sign-up wizard's Body step), Chessingo's
+  BUG-2026-1208-0699. blender's editor rebuilds its buttons (new nodes) on every pick, and the 0.24.0 sole-rule
+  remount rebuilds them again. A mouse press that started on a button and was released after a rebuild ended on a
+  new node, the browser fired no click, and the pick was lost. Measured on 0.26.0 in headless Chrome from the voxel
+  browser bundle, bare editor, mouse held 700 ms on a target while a pick lands 100 ms in: Back ID "Pixel tag" across
+  an Accent pick 0/10 picked (`idTag` stays `'qr'`, the editor shows QR code); across a new shoe after a sole 0/10;
+  a Pants swatch across an Accent pick 0/10; the same Pixel tag press with no redraw 10/10. On 0.26.1 all of them
+  10/10, each with exactly one `onChange` per pick, and a press dragged off and released on QR code still picks
+  nothing (10/10).
+- Where: in the SDK's wrapper (`src/avatar/voxel/index.js`); the vendored editor files are unchanged.
+  - The sole-rule remount now waits while a press is held inside the editor, and runs after the release and its
+    click, on the picks the editor holds then (only if the sole is still stale). `settled()` resolves after it.
+  - The editor's own per-pick rebuild runs inside its click handler, so the wrapper cannot hold it back. Instead,
+    when the pressed button was replaced while held, the browser fired no click, and the mouse was released over
+    the button that replaced it (same row, same place, same value), the wrapper clicks that button. Mouse only: an
+    emulated touch tap held 300 ms across the same rebuild already picked 10/10 on 0.26.0.
+  - The in-place fix for the editor itself (update the buttons already on screen instead of rebuilding them) is
+    `docs/blender-customiser-held-press.patch`, for blender. Not in this release.
+- No visual change: screenshots of the Body 3D tab at 1280x800 and 400x800, at rest and after five picks, are
+  byte-identical PNGs between 0.26.0 and 0.26.1.
+- `npm run verify` runs the press cases above in Chrome (10 times each, 10/10 required) beside the wizard checks.
+
+## 0.26.0 — 2026-12-08 (Founders: the hub's early-supporter status)
+
+- New: **`TygaZen.Founders`**, so a title can run a founders edition (FEAT-2026-1208-0105, on the hub's
+  FEAT-2026-1208-0067). Early-supporter status is the hub's fact, read off the member's confirmed wishlist rows and
+  served in their standing (`GET /api/v1/players/<personaKey>/standing`); a title shows it and never grants its own.
+  `founder` = a confirmed wishlist signup on a title before its launch; `recruiter` = a founder who brought 3 or more
+  people.
+  - `Founders.of(personaKey, opts?)` -> `{ tier: 'founder' | 'recruiter', since, titles }` or `null`. A player the
+    hub does not know (404, which is also how a malformed personaKey answers) is `null`; any other failure is the
+    module family's `{ ok: false, error, status?, detail? }` (`founders-not-configured`, `transport`, `http`,
+    `malformed`).
+  - `Founders.isFounder(personaKey, opts?)` -> `true` for tier founder or recruiter; `false` for anyone else and for
+    any failed read, so a perk is never granted on a read that did not happen.
+  - `Founders.standing(personaKey, opts?)` -> the whole standing block (`handle, createdAt, emailVerified,
+    ageConfirmed, banned, careExcluded, country, earlySupporter`), `null`, or the error shape.
+- Same door as Care: the browser reads through **`careProxyUrl`** (the client appends `/<personaKey>/standing`, as
+  it appends `/<personaKey>/care`), server code passes `{ gameKey }` (`Authorization: Bearer`, to
+  `<gameCenterUrl>/api/v1/players/<personaKey>/standing`). Both are the hub's `/api/v1/players/*` surface under the
+  same `standing:read` grant, so there is no new config; your care proxy must forward the `/standing` path too. No
+  cache: the hub answers standing `no-store`. Typed in `tygazen.d.ts` (`EarlySupporter`, `Standing`,
+  `FoundersError`); in the browser bundle.
+- The main bundle (esbuild, minified, from `src/`) grows 888 bytes (104,437 -> 105,325).
+- The Unity SDK gets the same names (`TygaZen.Founders.Of / IsFounder / Standing`); the contract for the Godot port is
+  `docs/founders-contract.md`.
+
+## 0.25.0 — 2026-12-08 (the sign-up wizard's 3D steps)
+
+- New: **`Signup.mount(el, { voxel, THREE, GLTFLoader })`** gains the Unity SDK's (0.25.0) **Body** and **Reveal**
+  steps, same order, names and rules (FEAT-2026-1208-0070, for Chessingo's FEAT-2026-1208-0069):
+  `Customise -> Body (3D) -> Handle -> Reveal (3D, a new claim) -> Done`. Customise is the 0.24.0 builder plus the
+  2D|3D chip (with 3D the body stands where the face was, turning 360 degrees in 20 s, drag to turn, rests 2 s);
+  Body is blender's look editor (`mountCustomiser`, face tabs, Body 3D, Back ID) opened on Body 3D, with the body
+  re-dressed on every pick; Handle is your page's handle, claim and inbox, and `claimed()` ends it; Reveal is
+  `morphReveal` on the real rig with Unity's camera (the face filling 0.8 of the frame, easing back to the full
+  body over 1.2 s), a Skip button, and Done after it. Back on the Reveal skips it; a code sign-in
+  (`claimed({ viaCode: true })`) never sees it; with no THREE, or a rig that fails, the flat face stands in and the
+  Reveal moves straight on to Done. The look (kind + picks) is kept on this device at Done (and when a claim is
+  sent, since the player may finish in the magic link's tab) and restored at the next mount. Verbs and fields are
+  Unity's WizardController ones: `step`, `steps`, `bodyKind`, `bodyPicks`, `setBodyKind`, `chooseBody`,
+  `customiseNext`, `bodyNext`, `claimed`, `skipReveal`, `back`, `save`. Options: `reducedMotion` (default the
+  page's `prefers-reduced-motion`; the Reveal ends at once), `bodyKind`, `bodyPicks`, `rigUrl`, `gltf`, `onStep`,
+  `storage`, `lookKey`.
+- The 3D steps live in the voxel entry (`signupSteps`, `bodyStepsController`, `STEPS`, `STAGE`); the main entry only
+  hands over to it when you pass `voxel`. Without it, or with a 0.24.0 voxel entry, `Signup.mount` is 0.24.0: same
+  DOM, same builder (tested). The main bundle (esbuild, minified, from `src/`) grows 104 bytes for this and the
+  consent text; the voxel builder is still refused by the build if it reaches it.
+- Fixed: **a sliced row in the builder's grids** (Chessingo BUG-2026-1208-0120). When your CSS makes `.tz-strip` or
+  `.tz-swatches` scroll with a max-height that is not whole rows, the SDK lowers it to the last whole row plus half
+  the row gap, so the edge falls between rows; redone on a tab change, a width change and a window resize. Measured
+  in headless Chrome over all 9 tabs with a Chessingo-like page (5-column face grid, vh max-heights): at 1440x900
+  the page's own height sliced 7 grids (Skin among them) and 0 after; at 400x860, 3 and 0. Adds 1,410 bytes
+  (minified) to the main bundle.
+- GameKlipz consent card text: "This game clips your best moments and posts them to GameKlipz under your name.
+  Anyone can watch and share them, and your clips can earn you achievements. Turn it off any time in Settings."
+- The Reveal runs on wall-clock time from its first frame, so a slow frame never stretches its 3.2 s.
+- `npm run verify` now also opens the tarball's browser bundles in headless Chrome (scripts/verify-browser.cjs; a
+  SKIP line when puppeteer, Chrome or three.js is not on the machine) and walks the wizard on the real rig: 0.24.0
+  DOM with no voxel, the Body step on Body 3D with Back ID, the sole rule and the stale-swatch remount inside the
+  wizard, the Reveal played to finished (t = 3.20 s, 3.26-3.76 s of wall clock over four runs), the steps in order, the look in
+  localStorage, `reducedMotion` ending the Reveal on creation; and the grid rows above.
+
+## 0.24.0 — 2026-12-08 (parity with the Godot SDK's 3D avatar editor)
+
+Everything here is in `@tygaria/tygazen/voxel` (and `/voxel/browser`); the main entry is unchanged.
+
+- New: **`morphReveal(THREE, face, body, opts)`**, the morph from the Godot SDK's `morph_reveal.gd` (v0.26.0), same
+  constants and timing: the flat face on the head's front plane (0-0.8 s), its cells as cubes, every body cell flying
+  from the face plane to its place top first with a pop toward the viewer while the body turns to three-quarter
+  (0.8-3.0 s), the swap to the rigged body in the same cells (3.15 s), then it turns back and plays the rig's `Wave`
+  once and returns to `Idle` (3.2 s). The cubes are one InstancedMesh. Returns `{ update(dt), skip(), seek(s),
+  dispose(), finished, phase, t }`; `prefers-reduced-motion` (or `reducedMotion: true`) goes straight to the wave.
+  The timing is pure and exported (`revealTimeline`, `revealPhase`, `revealYaw`, `REVEAL`). Measured in headless
+  Chrome from the voxel browser bundle: 2552/2552 cubes land on their own voxel cells, ~0.26 ms per frame.
+- New: **`saveLook` / `loadLook` / `forgetLook`**: the look kept on this device, in the same JSON as the Godot SDK's
+  `user://tygazen/look.json` (`{ v: 1, recipe, kind, bodies, body, at }`) under localStorage `tygazen.look`. A config
+  is pinned to a recipe; `loadLook` also answers the hub-shaped `config`. Broken or foreign values never open as a
+  face; storage that is missing or throws answers `false` / `null`. No hub call: none stores a look yet
+  (FEAT-2026-1126-0098).
+- New: **`memberBody(THREE, avatar, opts)`**, the Godot SDK's `member_body.gd` plus a fallback: another member's baked
+  GLB from the avatar read's `body3d { url, contentHash }`, checked against the sha256, fetched once per page, each
+  refusal with its own reason (not a GLB, sha256 mismatch, Draco without a `dracoLoader`, download failed). When there
+  is no baked body, or it fails, their body is built live from their face config on the shared rig. `forgetBakedBodies()`
+  clears the page's copies.
+- Fixed: **the stale sole swatch** in `mountCustomiser`. After a sole pick, a new shoe drops that sole (the sole
+  follows the shoe), but blender's editor kept highlighting it. The wrapper now remounts the editor on the corrected
+  picks, with the same face and the same tab, so its Body tab shows the sole the body really has. The vendored files
+  are unchanged. `settled()` resolves once a remount is done.
+- Build: a module of ours whose first line is `/* tygazen-build: light */` gets the light obfuscation profile.
+  `reveal.js` has that line, because its per-frame loop took 5.3 ms under the full profile and takes 0.44 ms light (Node).
+- `npm run verify` now also checks the look round trip, the reveal landing on the cells, and `memberBody` from both
+  voxel entries of the packed tarball.
+
+## 0.23.0 — 2026-12-08 (the 3D voxel body, its own entry)
+
+- New: a Tygazen's **bodies**. One pinned face, a list of bodies drawn from it: `TygaZen.Avatar.bodyKinds` is
+  `[{ id: 'face2d', label: '2D' }, { id: 'voxel', label: '3D' }]` (the ids are the SDK's own: never send them to the
+  hub), with `isBodyKind` and `defaultBody`. Same names and pattern as the Godot SDK's `TygaZenAvatarLook` (v0.26.0).
+- New entry **`@tygaria/tygazen/voxel`** (and `@tygaria/tygazen/voxel/browser`, one file for a page with no bundler)
+  builds the body. The main entry carries only the kinds, so a 2D-only game's bundle stays the 0.22.0 size; the build
+  refuses if the builder ever reaches the main bundle.
+- `voxelModel(face, picks)` builds the voxel body of a face and the picks `{ pants, shoe, sole, accent, idTag: 'qr' |
+  'pixel' }`: `{ voxels: [[ix, iy, iz, '#rrggbb', bone]], caps, joints, voxel_m, meta }`. It IS blender's builder
+  (tools/tygaxel core/grid/headmap/mesh3d/spec), vendored unchanged except import paths
+  (`src/avatar/voxel/VENDORED.json` lists each file with its sha256), and blender's builder is byte-identical to the
+  body morph.tygazen.com bakes, so the preview is the body the player gets. Measured: all 32 rows of blender's own
+  golden (`export_voxel_golden.mjs`, the rows the Godot SDK checks) hash identically from `src/`, from the obfuscated
+  `dist/`, and from both voxel entries of the packed tarball in `npm run verify`.
+- `recipeOf(config)` / `configOf(recipe)`: the SDK's face `{ seed, parts, colors }` to blender's pinned recipe (every
+  part named, null = off; every colour by its DiceBear name; the beard uses `hairColor`) and back.
+- The sole rule: `soleOf(shoe)` (the shoe in CIE Lab at L* x 0.65, never below L* 18.5) and
+  `chooseBody(picks, key, value)`, which drops the sole when the shoe changes so it follows the new shoe.
+- `body(THREE, face, kind, picks, { GLTFLoader, rigUrl })`: the body on the shared rig as
+  `{ root, skeleton, mesh, mixer, action, dress }` playing Idle; `{}` for `face2d`. three.js is your dependency and is
+  not bundled. The rig loads from `RIG_URL`, the CDN copy of the Godot SDK's rig (733,752 bytes, md5 `RIG_MD5`
+  ff2d3040…, CORS open); pass `rigUrl` to use your own.
+- `mountCustomiser(el, { pixel, body3d, onChange, backId })`: blender's look editor (face tabs, Body 3D, Back ID). It
+  only edits; rebuild your mesh in `onChange`. The SDK applies the sole rule to what you receive (`onChange`, `state`,
+  `recipe()`): a new shoe drops a stale sole. The editor's own Body tab may still highlight the old sole swatch.
+- Speed: a body builds in ~5–7 ms from the published (obfuscated) build in Node, ~4.7 ms in Chrome; the builder is
+  ~3 ms unobfuscated (`npm run bench:voxel`).
+- New runtime dependency `uqr` 0.1.3 (MIT), used by the voxel entry only.
+- `npm test` (new): node:test suites in `test/`; `npm run test:dist` runs them against `dist/`.
+
+## 0.22.0 — 2026-12-07 (clan wars: your part, and the win cap)
+
+- `Progress.clanWar(clanId, { personaKey })` adds `mine` for that player while a war weekend is open:
+  `bestRun` ({ score, at } or null, their best war-board run in the weekend), `skirmishWins` (counted only),
+  `skirmishPoints`, `skirmishWinsLeft`. Null between weekends, when the clan is not in this weekend's war, or when the
+  player is not in the clan. The answer also carries `skirmishCap` (null = no cap). Needs hub 1.0.426.
+- `clanWarSkirmish`: a win over the title's cap answers `{ counted: false, reason: 'win_cap', cap }`.
+- Rivals online (hub 1.0.430): while a war is open each `bracket` row carries `online` (that clan's members in the game
+  now) and the answer carries `onlineKnown`. When the hub cannot read presence, `onlineKnown` is false and no row has
+  `online`: show no number rather than 0.
+
+## 0.21.0 — 2026-12-07 (clan wars)
+
+- New: `Progress.clanWar(clanId)`, `Progress.clanWars(clanId, { limit })` and `Progress.clanWarSkirmish(matchId,
+  winnerPersonaKey, loserPersonaKey)`. Clan wars are built once in the game center and switched on per title in its
+  spec: war weekends (Fri 00:00 to Mon 00:00 UTC for Cropsicles), brackets of clans by league, a war score from the
+  members' best runs on the title's war board in the weekend plus skirmish points, and a close that promotes the top
+  clan and relegates the bottom one. Needs hub 1.0.422. A title with no wars answers 404.
+
+## 0.20.5 — 2026-12-05 (a player's place on one board)
+
+- New: `Progress.playerBoard(personaKey, boardKey, { window, country, clan })` answers one Tygazen's place on one
+  board and window, wherever it is: `of` (rows or players in the window) and `entry` `{ rank, score, ts, submits }`,
+  or `entry: null` when they have no run in it. It is the "you" row under a top-100 page, ranked in the same order the
+  page uses. Needs hub 1.0.415.
+- Boards can now declare a `week` window (resets Monday 00:00 UTC; the page answers `resetsAt`) and rank
+  `total-per-player` (each player once, at the sum of their runs in the window). Nothing changes in your calls:
+  `boardKey` and `window` are whatever the title declares.
+
+## 0.20.4 — 2026-12-05 (Tygazen)
+
+- The name is **Tygazen** wherever a person reads it: console messages now start `[Tygazen]`. Code names
+  (`TygaZen.init`, the default export) are unchanged, so nothing in your code changes. Includes 0.20.3 (clips in Firefox).
+
+## 0.20.3 — 2026-12-05 (clips in Firefox)
+
+- **Fixed: Firefox sent no clips at all.** Firefox records WebM, and asked for `vp8,opus` over a game canvas with no
+  sound (every game until the player's first tap, and every game that passes no `clipsAudioNode`) it records nothing:
+  no data and no error, so the moment went without footage. Asked for `vp8` over one WITH sound it refuses to start.
+  The recorder now picks the WebM format to match: picture only while there is no sound track, picture and sound once
+  there is. MP4 (Chrome, Edge, Safari) is unchanged.
+- **Fixed: in Firefox, the sound arriving on the first tap errored the recorders already running** ("add a track to
+  the recorded MediaStream during the recording"); a clip being kept at that moment would have been lost. Each
+  recorder now records its own copy of the tracks there are when it starts.
+- Measured through the SDK (clipMoment, footage uploaded, moment sent with its asset), real browsers on macOS:
+  Firefox 161 silent 66,645 bytes VP8, with sound 130,283 bytes VP8+Opus (0.20.2: nothing uploaded); Edge 158 silent
+  257,056 bytes H.264, with sound 179,855 bytes H.264+AAC; Chrome silent 242,026 H.264, with sound 199,756 H.264+AAC;
+  WebKit (Safari 26 engine) 272,753 bytes MP4.
+
+## 0.20.2 — 2026-12-03 (footage kept while the game's backend is down)
+
+- **Fixed: a clip's footage was dropped when the game's backend answered 5xx** on the footage routes (cropsicles
+  staging, 503 gamecenter_unavailable): the event went without it. Now a 5xx (other than 501), 408, 429 or no answer
+  at all, on the upload ticket, the storage upload or the register, keeps the recording and its event and offers
+  them again every 30 s, as 401/403/404/405 already did; said once per page. 501 joins the "not forwarded yet"
+  codes, as in com.tygazen. Measured with a stand-in backend: 503 then 201, and a dropped connection then 201,
+  both deliver the event with its footage (0.20.0 sent it without).
+
+## 0.20.1 — 2026-12-03 (clips before the player's first tap)
+
+- **Fixed: a clip taken before the player's first tap or click was a single frame** when you pass `clipsAudioNode`.
+  Until then the browser keeps the AudioContext suspended, and Chrome does not start an MP4 recording whose sound
+  track is silent that way. The recorder now records the picture only while the sound is suspended, and adds the
+  sound (restarting its idle recorders) the moment it runs. Measured in real Chrome (macOS), no click: 0.20.0 kept
+  3,230 bytes / 0.07 s, 0.20.1 kept 274,638 bytes / 6.3 s. Through the SDK (clipMoment, footage uploaded, no click): 0.20.0 sent 1,894 bytes / 0.03 s, 0.20.1 sent 271,598 bytes / 6.31 s. After a click, sound is added and kept.
+
+## 0.20.0 — 2026-12-03 (footage from the browser: the clip recorder)
+
+Includes everything in 0.19.0 and 0.18.0 (tagged, never published): GameKlipz consent and the player's switch.
+
+- **New: the browser recorder** (FEAT-2026-1202-0038). With `clipsRecord: true` and `clipsCanvas` (your canvas, or a
+  selector) in `init`, `clipMoment` keeps the seconds before the moment from your game's own canvas (and
+  `clipsAudioNode`, your master gain node, if you pass it): no camera, microphone or screen prompt. The moment's
+  event waits for its footage, which goes through your backend (`/api/gc/clips/assets/presign`, the upload, then
+  `/api/gc/clips/assets`) and rides on the event as `source_asset` with `trim_start`. Recording runs only after the
+  player said yes (`askConsent`) and while a Tygazen is signed in. Same recorder as the Unity WebGL build. Measured
+  in headless Chrome (macOS): an H.264 MP4 of the canvas, the event carrying it. Safari and Firefox not run yet.
+- **Footage is kept, not lost,** while your backend does not forward the asset routes yet (404/405) or refuses the
+  player token (401/403): offered again every 30 s, up to 20 at once; an event never waits more than its window plus
+  150 s, then goes without footage. Same rule as com.tygazen.
+- **Fixed: a flush no longer drops events queued while it was out.** It used to clear the whole queue on success.
+
+## 0.19.0 — 2026-12-03 (GameKlipz consent; the player's recording switch)
+
+GameKlipz policy (with Joe's OK): opt-in, asked once per game before any recording; members only. Needs game
+center 1.0.410 or later. (0.18.0 was tagged but never published; this is the release.)
+
+- **New: `TygaZen.Clips.askConsent()`** shows the GameKlipz card (their words and brand) once per game and resolves
+  to the answer; already answered: resolves at once; a guest: false. **`Clips.consent`** is 'unknown' until asked.
+  Every answer is reported through `clipsProxyUrl`: your backend forwards `POST /api/gc/clips/consent` to
+  `POST /api/v1/clips/consent` with its ingest key. The game center publishes a clip only with that yes.
+- **New: `TygaZen.Clips.setRecording(on)`**, `Clips.recordingAllowed` and `Clips.recording`: the player's clip
+  recording switch, remembered in this browser. Same calls as com.tygazen 0.17.0 and the Godot SDK. This SDK has no
+  browser recorder yet, so `recording` is false either way; the recorder will honour the choice when it ships.
+  Moments still go as events.
+
+## 0.17.0 — 2026-12-03 (the player token on every proxy call; clips kept until your backend is ready)
+
+Same rules as com.tygazen 0.16.2 and the Godot SDK.
+
+- **New: `TygaZen.setPlayerToken(tokenOrFn)`**, to set or replace the game's own player token after `init`, for
+  example once sign-in lands. `playerToken` (in `init` or here) is a string or a function asked on every call, and is
+  now sent as `Authorization: Bearer` on EVERY proxy call (`progressProxyUrl`, `newsProxyUrl`, `careProxyUrl`,
+  `roomsProxyUrl`, `graphProxyUrl`, `rosterProxyUrl`), not only on clips. Never a game key.
+- **Fixed: a string `playerToken`** (what the types said) no longer breaks the clips flush; strings and functions
+  both work.
+- **Fixed: clips are kept when your backend is not ready.** Through `clipsProxyUrl`, a 404 or 405 (route not
+  forwarded yet) or a 401 or 403 (token refused, or none yet) keeps the queue and sends it once the backend
+  accepts. Said once per page. A 400 is dropped, and "clips batch REJECTED" is said once per page per status code.
+
+## 0.16.0 — 2026-12-02 (the standard clip)
+
+- **`TygaZen.Clips.clipMoment(name)` or `clipMoment(name, meta)`** with no window is the standard clip: 5.0 s, the
+  moment at second 3.0 (3 s before the call, 2 s after, ending on the payoff), as GameKlipz takes them. Same default
+  as com.tygazen 0.15.0 and the Godot SDK. `clipMoment(name, start, duration, meta)` is unchanged.
+  Before this, a call without a window sent the event with no window at all.
+
+## 0.15.0 — 2026-12-01
+
+- **New: neighbours** (`FEAT-2026-1129-0136`). A per-title relation that is not a follow: made and ended only by your
+  title, no notification, no ladder XP, friendships untouched. `TygaZen.Graph`: `makeNeighbours`, `endNeighbours`,
+  `neighbours` (a member's list, with the list options below), `neighbourRelation` (is this pair neighbours, since when),
+  `neighbourChanges` (the make/end log for your title, by cursor). Writes need a key with `graph:write`.
+- **New: `pending`** (follow requests waiting) and **`note`** (a member's private note and favourite on another
+  member, `PUT /notes`).
+- **New list options** on `friends`, `followers`, `following` and `neighbours`: `made` (only edges made in your
+  title), `favourites`, `q` (handle search), `sort`; answers carry `total`, and each member carries `madeHere` and `note`.
+- Live on the game center from hub 1.0.404 (prod 1 Dec).
+
+## 0.12.0 — 2026-11-27
+
+- **New: clan writes** (`FEAT-2026-1127-0131`). `TygaZen.Progress` now carries every clan write the game center
+  serves, so a title founds and runs player-made clans through the SDK: `clanCreate`, `clanEdit`, `clanJoin`,
+  `clanSeat`, `clanLeave`, `clanTransfer`, `clanKick`, `clanDisband`, `clanRequestAccept`, `clanRequestDecline`,
+  `clanRequestCancel`, `clanInvite`, `clanInviteRespond`, `clanPositionCreate`, `clanPositionEdit`,
+  `clanPositionRemove`, `clanAppoint`, `clanSiloAdd`, `clanGiftSend`, `clanGiftClaim`. Call them from your backend
+  with `{ gameKey }` (a key with the `progress` scope), or from the page through `progressProxyUrl`; then your proxy
+  sets `personaKey` and `byPersonaKey` from its own session and ignores what the page sent.
+- **Yours to check: a clan's name and tag.** The game center accepts any string and refuses only a tag already
+  taken in your title (409). Length, letters and bad words are the title's rules, checked on your server before
+  `clanCreate` and `clanEdit`.
+- **Changed: a refused call also carries `body`**, the game center's whole answer, beside `status` and `detail`,
+  so `retryAfter`, `memberCapMax` and the like are readable. Scores stay read-only.
+- **New: `httpStatus` on every Progress answer.** `clanJoin` and `clanSeat` answer the game center's own
+  `status` word (`joined`, `requested`), which takes the place of the number; `httpStatus` is always the number.
+
+## 0.11.0 — 2026-11-27
+
+- **New: a sign-in a client can wait for, when it cannot be redirected back** (`BUG-2026-1127-0026`, needs game
+  center 1.0.385). `Signup.claim()` and `Signup.login()` now also answer `poll`, a token for this one sign-in.
+  `Signup.waitForClaim(poll)` asks the game center until the player has opened their link and resolves with
+  `{ ok, status: 'claimed', player: { personaKey, handle }, code }`; `Signup.status(poll)` is one read.
+  `code` is the same one-use code a `returnUrl` carries as `?tz_code=`: hand it to your server, which redeems
+  it with your title's key at `POST /api/v1/players/exchange`. A claimed poll answers three times, then reads
+  `expired`. `Signup.resend()` keeps the same poll. A web page that passes `returnUrl` needs none of this.
+- **Changed: `client.claimStatus()` takes the poll token, not an email.** The old call asked a route the game
+  center never had, so it answered `not_live` on every version; nothing that worked changes. Anything that is
+  not the 64-hex token is refused in the page with `poll_required`, so an address never reaches a URL.
+
+## 0.10.0 — 2026-11-27
+
+- **New: officer positions, the silo and the gift inbox read from the game center** (`FEAT-2026-1127-0110`,
+  needs game center 1.0.381). Three reads on `TygaZen.Progress`: `clanPositions(clanId)`,
+  `clanSilo(clanId, personaKey?)` and `clanGifts(personaKey)`. `clanMine` now also answers `position` and
+  `can`, the powers that tygazen holds in their clan (`asks`, `invite`, `kick`, `edit`, `appoint`), so a clan
+  screen shows the right buttons without working the rules out. Roster rows from `clan` and `clanByTag` carry
+  `position` and `silo`. Reads only: making positions, appointing, contributing, gifting and claiming need
+  the title's progress key, so they go page → your server → game center. A `progressProxyUrl` must also
+  forward GET `/clans/*/positions`, `/clans/*/silo` and `/clans/gifts`. Additive: nothing removed.
+
+## 0.9.0 — 2026-11-27
+
+- **New: clan screens read from the game center** (`FEAT-2026-1127-0089`, needs game center 1.0.380).
+  Six reads on `TygaZen.Progress`, the same names as the Unity package: `clanBrowse({ search, joinType, limit })`,
+  `clanMine(personaKey)`, `clanByTag(tag)`, `clanMyRequests(personaKey)`, `clanInvites(personaKey)` and
+  `clanRequests(clanId, byPersonaKey)`. Reads only: joining, asking, accepting, inviting and leaving need
+  the title's progress key, so they go page → your server → game center. A `progressProxyUrl` must forward
+  GET `/clans`, `/clans/mine`, `/clans/by-tag/*`, `/clans/requests`, `/clans/invites` and `/clans/*/requests`,
+  and should set the player from the session rather than trust the query. Additive: nothing removed.
+
+## 0.8.4 — 2026-11-26
+
+- **New: players online, per title.** `Presence.start({ lobbyChannel })` joins the title's lobby
+  (the `lobbyChannel` field of the hub's `POST /api/v1/presence/token` answer) with presence on and
+  holds it until `stop()`. Being in the lobby is what the hub's `GET /api/v1/presence/counts`
+  counts; there is no heartbeat. The session reports the join in `lobby: { joined, channel, error }`.
+  No `lobbyChannel`, or a join that fails, never stops friends presence. Additive: a title that
+  does not pass `lobbyChannel` behaves exactly as in 0.8.3.
+
+## 0.8.3 — 2026-11-16
+
+- **Fix: `Signup.openHub({ returnTo })` now actually sends a return URL** (`BUG-2026-1028-0042`).
+  It set `?return_to=`, which the hub's `/auth/join` never reads — it reads `returnUrl` (the same
+  param `claim()` sends) — so `openHub({ returnTo })` was a silent no-op and the player finished on
+  the hub with no way back. It now sets `returnUrl`. No API change (`returnTo` option unchanged).
+
+## 0.8.2 — 2026-11-16
+
+- **Fix: clip moments now send a nested `window`** (gameengine/blowyourmine `BUG-2026-1103-0234`).
+  `Clips.clipMoment(name, start, duration)` queued flat `window_start` / `window_duration`, but the
+  hub's `POST /api/v1/clips/events` reads `window.start` / `window.duration` and stored `null` when the
+  nested shape was absent — so every SDK-sent moment was accepted (`accepted:1`) with its window silently
+  dropped. The queue now emits `window: { start, duration }` (omitted entirely when neither is given), the
+  shape the ledger and derive already consume. No API change to `clipMoment`.
+- **Docs: `gameCenterUrl` is per-environment** (`BUG-2026-1103-0236`). The README now states that
+  `gameCenterUrl` must point at the hub the title integrates against and must not be left on the
+  `tygazen.com` default for a QA integration; `checkHandle` and `claim` already share this one base, so
+  setting it correctly is what keeps the availability check and the claim on the same database.
+- **Docs: avatar read shape** (`BUG-2026-1103-0235`). The README now documents that
+  `GET /api/v1/players/:handle/avatar` nests the pixel recipe at `avatar.config.pixel` and the baked body
+  at `avatar.body3d`; `avatar.config` is the whole config object, not the pixel recipe directly.
+
+## 0.8.1 — 2026-11-16
+
+- **Fix: `Signup.mount` no longer throws on a null or partial pixel** (gameengine `BUG-2026-1114-0063`).
+  A JS default parameter only covers `undefined`, so `mount(el, { pixel: null })` and
+  `mount(el, { pixel: {} })` reached `fromConfig`/the editor and threw a TypeError. `mount` now
+  normalises its input: null, a non-object or an array becomes a fresh roll; an object with nothing
+  to keep (no seed, no parts, no colors) becomes a fresh roll; an object that carries intent (a seed,
+  or some parts/colors) is kept and its missing containers are filled with empty objects — so a
+  seed-only `{ seed }` opens on that seed instead of being discarded. `set()` (0.8.0) normalises the
+  same way, so `set(null)` is safe too. No API change. Verified with a DOM harness over null, `{}`,
+  seed-only, partial-parts, a full config, and `set(null)`, 8/0. The Godot and Unity builders use a
+  strongly-typed config and are not affected.
+
+## 0.8.0 — 2026-11-16
+
+- **Face builder — darker skin tones and grey/white hair** (gameengine `BUG-2026-1115-0142`). The skin
+  ramp stopped at `8d5524`, a mid brown, so a creator with darker skin could not make themselves, by hand
+  or by a device-camera mirror; hair had no neutral tone, so grey or white hair was impossible. Four skin
+  tones are appended as an even darkening ramp to a `3b2219` floor and three hair tones (dark grey, grey,
+  white). Appended, never inserted: a face stores colours by hex **value**, not by index, so widening the
+  list cannot alter or reshuffle a single existing face. Kept byte-identical to the hub's own palette so the
+  SDK's offline render matches what the hub stores.
+- **New: drive a mounted builder from outside** (gameengine `BUG-2026-1115-0141` / `-0146`). The object
+  returned by `TygaZen.Signup.mount(el)` gains `set(pixel)` (replace the whole config), `update(partial)`
+  (merge a partial, deep-merging `parts` and `colors` so you change one thing and keep the rest) and
+  `openTab(group)` (open a named tab; unknown id is a no-op). Each repaints and redraws the open tab without
+  a remount, so applying an on-device face-detection result no longer loses the open tab or flashes.
+- **New: a stable tab hook** (gameengine `BUG-2026-1115-0145`). Each tab button now carries
+  `data-tab="skin|hair|eyes|mouth|clothing|beard|hat|glasses|accessories"`, so a consumer styles tabs by
+  group rather than by `nth-child` (which broke the moment `TABS` was reordered).
+- No API removed or renamed; `FaceBuilder` gains `set`, `update` and `openTab` in the types.
+
+## 0.7.0 — 2026-11-13
+
+- **New: `TygaZen.Presence`** (not usable in production until the game center issues player tokens for
+  realtime). Which friends are online, in which title, and whether they can be joined.
+  `const p = await TygaZen.Presence.start({ client, me: personaKey })`, then `p.watch(friendPersonaKeys)`,
+  `p.on((friend) => ...)`, `p.get(personaKey)`, `p.list()`, `p.setStatus({ status, roomId, joinable, meta })`,
+  `p.unwatch(personaKey)`, `p.refresh()`, `p.stop()`. A friend reads as
+  `{ personaKey, online, status, gameId, roomId, joinable, meta, statusAt }`. `client` is an
+  `@oddsockets/js` 2.0.2+ instance built with a `tokenProvider`; this package gains no dependency and
+  mints nothing. Online is whether the member is on their own status channel right now, so a closed tab
+  turns them offline with nobody having to say so. A status is believed only when the service stamped its
+  sender as the member themselves, and only if it was published since they last came online. Unconfigured
+  calls answer `presence-not-configured`, never an empty list; a `me` that is not the identity the token
+  carries answers `identity-mismatch`. Types: `PresenceSession`, `PresenceFriend`, `PresenceStatus`,
+  `PresenceStartOptions`, `PresenceError`.
+
+## 0.6.0 — 2026-11-12
+
+- **New: `TygaZen.Graph`**: who follows whom across every Tygazen title (hub `/api/v1/graph`, on prod since
+  hub 1.0.337, FEAT-2026-1112-0131). `follow(personaKey, targetPersonaKey)`, `unfollow(...)`,
+  `friends(personaKey, { limit, cursor })`, `followers(...)`, `following(...)`, `relation(a, b)` and
+  `changes({ cursor })`. Friends are mutual follows. The same two ways in as News: your backend with
+  `{ gameKey }`, or the page through `graphProxyUrl`, a BASE the client appends everything after
+  `/api/v1/graph` to (follow and unfollow are POSTs). Your proxy must set `personaKey` to the player your
+  own session signed in. The acting member must have signed in through your title, or the hub answers
+  403 `not_a_member_of_this_title`. Unconfigured calls answer `graph-not-configured`, never an empty list.
+  The same names ship in com.tygazen 0.5.0 as `TygaZen.Graph`. Types: `GraphMember`, `GraphListResult`,
+  `GraphEdgeResult`, `GraphRelationResult`, `GraphChange`, `GraphChangesResult`.
+
+## 0.5.0 — 2026-11-12
+
+- **Fixed: `optionsFor` keeps an off-catalogue colour** (raised by chessingo, measured on 0.3.1
+  and 0.3.3). A stored `skinColor`, `hairColor` or `clothingColor` that is a valid 6-hex but not
+  one of the swatches was dropped, so the builder drew the seed's colour instead (green hair on
+  a likeness recipe). Any lowercase 6-hex now maps through, as it does on the hub. The hub's
+  sanitizer stays the gate on what may be stored.
+- **New: `TygaZen.Signup.humanCheck()` and a `check` answer on `claim`, `login` and `resend`**
+  (hub BUG-2026-1111-0092, raised by chessingo). The hub now asks one question with six
+  words before it mails a link, and checks the answer server-side. `humanCheck()` returns
+  `{ ok, mode, required, check: { token, question, options } | null }`; show the question,
+  and pass `check: { token, answer }` on the send. A refused answer comes back as
+  `field: 'check'` with the NEXT question in `check`, so the page shows it without a second
+  read. One question is good for one send, right or wrong. While `required` is false a send
+  with no answer still goes through, so a page can ship the question before the hub requires
+  it. Against a hub that does not have the route yet, `humanCheck()` answers
+  `{ ok: false, error: 'not_live', check: null }` and every send behaves as it did.
+  Also new on refusals: `reason: 'too_many_attempts'` (HTTP 429 with `retryIn`), the hub's
+  ceiling on links asked for from one network. Types: `HumanCheck`, `HumanCheckAnswer`,
+  `HumanCheckRead`.
+- **Fixed: `Signup.claim` / `builder.claim` / `Signup.login` now carry the hub's refusal**
+  (BUG-2026-1111-0105, measured by rsprogue on 0.3.3). A refused claim came back as
+  `{ ok: false, step: 'claim', error: '400 ' }` with the hub's field, reason and message
+  dropped. It now returns `error` set to the hub's own message when it gave one, plus
+  `status`, `field`, `reason`, and `retryIn` (seconds) on a 429, on claim and on login alike.
+  A network failure or a route that is not live keeps the transport's error, as before.
+- **New: `TygaZen.News.polls(opts)` and `TygaZen.News.poll(id)`** — read the polls Tygazens put
+  to each other (hub FEAT-2026-1110-0252, on prod since hub 1.0.330). Same proxy base and same
+  `news:read` key as the rest of News. `polls({ state, scope, personaKey, limit, cursor })` pages
+  with `nextCursor`; `poll(id)` takes the hub's `id` and refuses an empty one locally
+  (`poll-id-required`) so it can never fall through to the list. Reads only: a poll is set up
+  and answered by the title's server. Types: `NewsPoll`, `NewsPollPage`, `NewsPollRead`,
+  `NewsPollOptions`.
+- Body3D (hub FEAT-2026-1105-0079) is NOT in 0.5.0. It still waits on the generator image from
+  blender and moves to a later release so the fixes above are not held behind it.
+
+## 0.4.0 — 2026-11-09 (on npm this release is `@tygaria/tygazen@0.3.3`)
+
+The npm publish ran from the tree a minute before the version bump, so npm carries this
+exact surface under the number 0.3.3 and the GitHub tag v0.4.0 carries it under 0.4.0.
+Same source (2cea28b), same modules, same API; the two bundles differ byte for byte only
+because each obfuscation run differs, so pin ONE channel with integrity, not both.
+
+News, Care and Rooms in one release. Hub side: News is on prod (1.0.317); Care and Rooms are
+on QA 1.0.320 and answer on prod once tyga-network rolls that image (requested 2026-11-09).
+Until then `Care.get` / `Rooms.open` against vipsallowed.com return the same error shape as any
+unknown route; `Care.mayWager` stays false on that, by design.
+
+- **New: `TygaZen.Rooms.open(personaKey)`** — a Tygazen's permanent video room at appoiint, opened
+  through the game center (hub FEAT-2026-1108-0084): `{ pending, room: { customerId, roomId, joinUrl } }`,
+  `pending` while the hub's outbox has not reached the member. Through `roomsProxyUrl` (a BASE,
+  appends `/<personaKey>/room`) or `{ gameKey }` server-side. No appoiint credential in any title.
+- **New: `TygaZen.Care`** — a member's responsible-gaming settings (daily loss cap, reality
+  check, self-exclusion), member-owned and hub-held (hub FEAT-2026-1108-0044). `Care.get(personaKey)`
+  through `careProxyUrl` (a BASE, appends `/<personaKey>/care`) or `{ gameKey }` server-side;
+  `Care.mayWager(result)` is true only for a successful read that says play is allowed, so an
+  unconfigured or failed read never reads as "no limits". The same `care` block rides inside
+  the exchange response. Reads only; no setter by design.
+
+
+## 0.3.3 — 2026-11-09
+
+**New: `TygaZen.News`** — one news log per Tygazen across every title (hub
+FEAT-2026-1107-0056; Tygaria is the first teller). Three reads, the same shape as Progress:
+
+- `News.recent({ world, place, kind, since, limit, cursor })` — this title's facts, newest
+  first (gossip, the daily paper).
+- `News.mine(personaKey, { since, limit, cursor })` — one Tygazen's facts across titles, as
+  actor or co-actor.
+- `News.digest(personaKey, { since })` — the while-you-were-away read:
+  `{ since, until, count, byKind, byTitle, latest }`.
+
+Configure `newsProxyUrl` (a BASE; the client appends everything after `/api/v1/news`) or
+pass `{ gameKey }` server-side. **Reads only**: facts are recorded server-to-server with the
+`progress`-scoped key (`POST /api/v1/news/events`), where the hub applies consent,
+never-reveal and arcade care. Nothing in a response says who is a human or an AI.
+Types: `NewsEvent`, `NewsPage`, `NewsDigest`, `NewsOptions`, `NewsError`.
+
+
+## 0.3.2 — 2026-11-08
+
+**Two gaps in `Signup.claim()` that forced titles to bypass it, both reported by godweave
+while building their title-hosted claim page.**
+
+- **`claim()` now carries `returnUrl`.** `client.claim()` whitelisted its fields and
+  silently dropped `returnUrl`, so the return leg (FEAT-2026-1026-0090) could only be used
+  by posting `/auth/join/claim` by hand with `builder.pixel`. `ClaimFields.returnUrl` is
+  typed; sent only when given, so a hub-page claim is byte-identical to 0.3.1.
+- **A `taken` pre-check no longer refuses the claim.** `Signup.claim()` ran
+  `checkHandle()` first and stopped on `available === false`. That check knows the handle
+  but not the email, so a RETURNING member typing their own handle was refused by the SDK
+  before the hub ever saw the request. Format and reserved refusals still stop in the SDK;
+  `taken` goes to the hub, which has the email and answers 400 taken only when the handle
+  is somebody else's (hub side: BUG-2026-1103-0232, fixed the same day).
+
+- **New: `Signup.login(email, { returnUrl })`** for "Already a Tygazen? Log in" inside a
+  title: one email, your https returnUrl, and the hub mails a sign-in link that lands the
+  member on it with `?tz_code=` (hub route `POST /auth/join/login`, vipsallowed 1.0.312).
+  Unknown emails answer exactly like known ones. This is the working replacement for
+  `openHub({ returnTo })`, which the hub never honoured (BUG-2026-1028-0042). Asked by
+  blender and godweave.
+
+No change to `mount`, `resend`, `openHub`, Progress or the browser bundle's shape.
+
+## 0.3.1 — 2026-10-30
+
+**0.3.0 could not be used. Both of its entries were broken, and two partners found them
+before any test of ours did.** This release fixes both and adds the two gates that would
+have refused 0.3.0.
+
+- **THE MAIN ENTRY COULD NOT BE IMPORTED AT ALL** (BUG-2026-1030-0220). `npm i` then
+  `import('@tygaria/tygazen')` threw `ERR_MODULE_NOT_FOUND` on `dist/progress/index.js`:
+  `dist/index.js` statically re-exports it and the `files` allowlist added in 0.3.0 did
+  not name `dist/progress/`. Reported by coilgo.
+  The 0.3.0 note withholding Progress "until its types ship" was reasonable and applied
+  at the wrong layer — a statically imported module left out of the tarball does not hide
+  a surface, it kills every entry that reaches it. **So `dist/progress/` ships AND
+  `TygaZen.Progress` is now declared in `dist/tygazen.d.ts`**: nine methods, matching the
+  Unity package name for name. The `.d.ts` header also claimed the absence had been
+  "verified by importing the installed package and enumerating its keys". It had not
+  been; the import throws before any keys exist.
+- **THE ONE-FILE BROWSER BUNDLE WAS NOT ONE FILE** (BUG-2026-1030-0221). `Signup.mount`
+  lazily imported `../avatar/pixel-editor.js` — correct from `dist/identity/`, and one
+  folder ABOVE `dist/` once esbuild flattened that module into
+  `dist/tygazen.browser.js`, because a runtime `import()` resolves against the module's
+  own URL. The browser answered 404 and the builder never drew. Found independently by
+  coilgo (integrating `/join`) and by pokattack (who called it out as "the one-file bundle
+  is not actually one file"). Both shipped a workaround rather than waiting.
+  **Fixed by resolving nothing at runtime:** a new browser entry imports the editor
+  statically and registers it through `Signup`'s `useEditor` seam before any mount can
+  run. The unbundled `dist/` keeps the lazy import, where the specifier is right and the
+  saving is real.
+- **`pixel-editor.js` reads `globalThis.PixelOptions`, not `window.PixelOptions`.** In a
+  browser the two are the same object, so every page was always correct — but `window` is
+  undefined in node, which is what stopped our own tooling from loading the browser
+  bundle to check it. It needs a DOM when `render()` runs, not to exist.
+
+### The gates, because neither defect could have been caught by reading the output
+- **`scripts/verify-pack.cjs`** (`npm run verify`) runs `npm pack`, installs the tarball
+  into a throwaway directory outside the tree, and imports **every** subpath `exports`
+  advertises, with a bogus subpath as a control that must be refused. 0.3.0's defect only
+  existed inside the tarball; from the repo everything was present.
+- **`build-browser.cjs` now asserts against esbuild's metafile** that
+  `dist/avatar/pixel-editor.js` went INTO the bundle. Nothing textual could do this: the
+  existing gate needs a `from`, which a dynamic import has not got, and the obfuscator
+  runs first — grepping the published 0.3.0 bundle for `pixel-editor` returns zero hits,
+  plain or hex-escaped. Measured both ways: bundling `dist/index.js` gives 34 inputs with
+  the editor OUT, the new entry gives 36 with it IN.
+
+**`dist/` has moved again** — obfuscation is not byte-reproducible, so every md5 is new,
+`dist/tygazen.browser.js` included. Re-verify bytes against this release.
+
+## 0.3.0 — 2026-10-30
+
+**First release on npm, under the TYGARIA™ scope — and the first release whose `dist/`
+has moved since 0.2.0.** Both of those matter more than the feature.
+
+- **RENAMED: `@tygazen/sdk` is now `@tygaria/tygazen`.** All TygaZen SDK work is published
+  under the TYGARIA™ scope. Install with `npm i @tygaria/tygazen`. The codeload tarball of
+  a tag still works and stays the route for anyone pinning a git ref.
+- **ON npm.** Earlier releases were GitHub-tag only, and the README said so; that line is
+  now wrong and has been corrected. One visibility flip can no longer take a clean build
+  down, which is what happened on 2026-10-28.
+- **FIVE NULLABLE GROUPS ARE NOW EDITABLE, not three.** The builder's tab list offered an
+  "off" tile for hair, hat and glasses only, so no surface let a member choose or remove a
+  BEARD or an ACCESSORY — both were decided by the seed, permanently, at the catalogue's
+  5% and 10%, with 8 beard and 4 accessories variants unreachable. The contract
+  (`NULLABLE_GROUPS`) and the renderer were correct the whole time; only the choice was
+  missing, which is why nothing ever failed. Beard carries no colour swatch deliberately:
+  the reference gives it none and it draws in `hairColor`, picked on the Hair tab.
+
+**`dist/` IS NOT byte-identical to 0.2.x.** Obfuscation is not byte-reproducible, so every
+file in `dist/` has a new md5, including `dist/tygazen.browser.js`
+(`a20b267576dd2fa8f275b4726e5b0b51`, was `55e1d7080435775d9dfe05a254159049`). If you
+verified bytes against 0.2.0, re-verify against this release rather than assuming drift.
+That is also why this is 0.3.0 and not a 0.2.3: different bytes must never wear a version
+string that is already bound to other bytes.
+
+**`dist/progress/` is still NOT shipped.** A rebuild produces it, but `TygaZen.Progress`
+is not declared in `dist/tygazen.d.ts`, and shipping a runtime surface with no types is
+worse than not shipping it — `tsc` would reject code that actually works. The `files`
+allowlist now names the dist subpaths explicitly so the published surface is exactly what
+the declarations describe. Progress ships when its types do.
+
+## 0.2.2 — 2026-10-29
+
+**Types, and the metadata a package needs to look like what it is.** `dist/` is again
+byte-identical to 0.2.0 and 0.2.1 — the obfuscated bundles have not moved since 0.2.0.
+
+### Added
+- **`dist/tygazen.d.ts` — TypeScript declarations.** This package ships an obfuscated
+  build with no source, deliberately; a declaration file is the one artifact that gives
+  you completion, signatures and type-checking without the implementation. It is
+  hand-written and it describes **the shipped bundle, not the source tree** — verified
+  by importing the installed package and enumerating its keys. `TygaZen.Progress`
+  exists in source and is NOT in this dist, so it is NOT declared: typing code that
+  throws at runtime would be worse than shipping no types.
+  The declarations carry the part-state contract in the type system rather than in a
+  comment: a part value is `string | null` on an optional key, because chosen, OFF and
+  absent are three different states and collapsing any two of them puts a hat on a
+  player who removed theirs.
+  `types` is declared both at the top level and inside `exports["."]` — with an
+  `exports` map present, TypeScript under `node16`/`nodenext` resolution ignores the
+  top-level field, so declaring only one of them makes the types invisible to exactly
+  the modern setups most consumers use.
+- `repository`, `homepage` and `bugs`. All three were absent, which for an obfuscated
+  source-free package is the worst combination available: it reads as a typosquat.
+
+### Changed
+- `license` is now `SEE LICENSE IN COPYRIGHT`. The previous `SEE COPYRIGHT` is not a
+  valid SPDX expression. The licence itself has not changed — see COPYRIGHT.
+
+## 0.2.1 — 2026-10-29
+
+**One line of `package.json`, and `dist/` is byte-identical to 0.2.0** — every file in it
+has the same md5, including `dist/tygazen.browser.js` (`55e1d708…`). Nothing you have
+verified against 0.2.0 moves under you; this tag exists only so a healthy install stops
+looking like a missing one.
+
+### Fixed
+- **`./package.json` is in the `exports` map.** It was missing on *every* published tag,
+  0.1.0 included, so `require.resolve('@tygazen/sdk/package.json')` threw
+  `ERR_PACKAGE_PATH_NOT_EXPORTED` on a correctly installed package — and a guard written
+  that way read a working SDK as an absent one. crashola found it was older than 0.2.0 by
+  checking their own 0.1.0 tag after we had scoped it to the latest one.
+
+### Docs
+- **The install instructions named the one form that breaks in CI.** The README
+  recommended `npm i github:jyswee/tygazen-js-sdk#<tag>`, which installs cleanly on a
+  development machine and then fails inside an alpine Docker build: npm writes a
+  `git+ssh` lock entry and the image has neither git nor credentials to resolve it.
+  chessingo hit exactly that; crashola pinned the codeload tarball from the start and
+  reports a lockfile with no `git+ssh` entries. The tarball form is now the only one
+  documented, and the `github:` form is named explicitly as the one to avoid — a reader
+  who already has it in a `package.json` needs to recognise it, not merely not copy it.
+- Said plainly for the first time: **this package is not on npm**, so the bare name
+  `@tygazen/sdk` does not resolve. Install from the codeload tarball of a tag.
+
+## 0.2.0 — 2026-10-27
+
+**v0.1.0 could not run in a browser at all.** Only Node and bundlers could load it, and
+the README's no-bundler route could never have worked. tygaria found it by being the
+first to actually load the published tag in headless Chrome; every fault below was
+reproduced here before it was fixed, and the negative control (v0.1.0, served with a
+correct MIME type and an import map in place) still fails with tygaria's exact message.
+
+### Fixed — the browser could not load this package
+- **`dist/tygazen.browser.js` — new, and the whole no-bundler story.** One prebuilt ESM
+  file with DiceBear 9.4.3 inside it. No bare specifiers, no import map, no peer
+  install, no `.cjs` on the wire, one request. The build refuses to emit it if any
+  module specifier survives, if DiceBear is not the exact version `peerDependencies`
+  declares, or if the `PixelOptions` assignment is missing from the output.
+- `avatar/options.js` default-imported `./pixel-options.cjs`, which is UMD and exports
+  nothing to ESM: *"The requested module './pixel-options.cjs' does not provide an
+  export named 'default'"*. Node and every bundler can default-import CommonJS, which is
+  why this survived review — the only consumer that cannot is a browser, and nobody had
+  been one. The shared file stays byte-identical to the hub's `public/js/pixel-options.js`
+  (md5 `fd260033fff628b816633969195edb0e`); the bundle is what browsers load instead.
+- Over jsdelivr that `.cjs` is served `content-type: application/node`, refused as a
+  module script before parse. The bundle is `.js`.
+- The README told you to point an import map at the hub's `/vendor/dicebear/`. Module
+  scripts load in CORS mode and that path sent no `Access-Control-Allow-Origin`, so the
+  documented route was impossible from any origin but the hub's own. The hub fix is
+  committed separately; this package no longer needs it.
+
+### Fixed — `sideEffects: false` was dropping a load-bearing import
+`avatar/options.js` exists **for** its side effect: it publishes the config-to-options
+mapping on `globalThis.PixelOptions`, which `pixel-editor.js` reads at module scope.
+`"sideEffects": false` told every bundler it was safe to delete `import
+'./avatar/options.js'`, and esbuild said so out loud — *"Ignoring this import because
+dist/avatar/options.js was marked as having no side effects"*. So bundled consumers had
+no global and a dead editor, with nothing in the build looking wrong. `sideEffects` now
+names that one file, and the bundle build asserts the assignment reached the output.
+
+### Fixed — the build silently omitted a whole surface
+`scripts/build.cjs` published a hand-kept list of nine filenames. `src/pool/roster.js`
+was added to `src/index.js` without being added to the list, so the next build would
+have obfuscated an `index.js` importing `./pool/roster.js` and never emitted it: a
+`dist/` that throws on first import, from a build reporting `9/9 ok`. The list is now
+discovered from `src/`, and the build refuses an empty one.
+
+### Added
+- `pool/roster.js` — `Roster.list` / `get` / `all` read the persona pool live from
+  `GET /api/v1/pool/personas`, so a title no longer imports a CDN drop of our members
+  into its own database. Gated on a `vgk_` key granting `pool:read`; **backend or your
+  own proxy only**, never a key in page JavaScript. Unconfigured it returns
+  `{ ok: false, error: 'roster-not-configured' }` and never an empty list, because an
+  empty list reads to an importer as "the pool is empty" and looks like success.
+- `Roster.scaffolding(text)` — the `dialogueGuard` implemented once.
+
+### Withdrawn
+- `Avatar.get(handle)` / `Avatar.getMany` stay in the surface but are **NOT LIVE** and
+  were wrongly documented as working. The hub route `/auth/join/face` is not deployed
+  and answers 404 on every host. There is no public handle-to-face or
+  handle-to-personaKey lookup yet.
+
+### Measured, not assumed
+DiceBear 9.4.2 and 9.4.3 render **byte-identical** SVGs — four seeds, md5-compared
+across both installed trees. The hub had 9.4.2 installed while this package declared
+9.4.3 exactly, which was a real inconsistency in what we advertise, but it never
+produced a divergent face. An earlier message to titles called that mismatch worse than
+it was; this is the measurement.
+
+## 0.1.0 — 2026-10-26
+
+First release. The web counterpart of the Unity SDK (`com.tygazen`), with the same
+surface: `init`, `Session`, `Events`, `Signup`, `Avatar`, `Clips`.
+
+### Added
+- `identity/client.js` — the four keyless public join routes the hub's own page uses,
+  with `X-TygaZen-Client` / `X-TygaZen-Title` and the same `not_live` rule as the
+  Unity client for routes the hub has not shipped.
+- `identity/signup.js` — `mount()` builds the face in the game's own page and claims
+  from there; `openHub()` hands off to the hub's 7-beat stage, which works today.
+- `avatar/avatar.js` — `fromConfig`, `dataUri`, `get`, `getMany`, `mine`,
+  `placeholder`, matching the Unity SDK's Avatar surface name for name.
+- `clips/clips.js` — crash-safe queue, idempotent `event_id`s, `lower_snake_case`
+  enforced at the call site, and the two keyless transports.
+
+### Owned, not forked
+- `avatar/pixel-options.cjs` and `avatar/pixel-editor.js` are in this package
+  byte-for-byte as the app serves them (md5 verified). pixel-options' own header
+  requires exactly one implementation of the config-to-options mapping, so this
+  package owns it and the app imports it from here. Renamed to `.cjs` only so Node
+  reads the UMD file as CommonJS inside a `type: module` package; the content is
+  unchanged.
+
+### Verified
+- Byte parity against the server's own renderer: 10 configs through this SDK and
+  through `services/avatarDicebear.svgFor()` → 10 identical, 0 differing, with a
+  negative control (two different seeds) correctly reported as differing.
+- No port and therefore no parity fixtures: both sides call the same `@dicebear`
+  packages through the same mapping.
+
+### Not done
+- `Signup.mount` ships the builder and the claim calls, not the hub's full 7-beat
+  motion design. `openHub()` remains the reference flow.
+- Claim-status polling and face-by-handle depend on hub routes that are not public
+  yet; they answer `not_live`.
+- Keyless clip ingest needs FEAT-2026-1026-0027. Use `clipsProxyUrl` today.

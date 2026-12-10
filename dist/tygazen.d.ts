@@ -690,6 +690,8 @@ export type TitleConfigResult = ({
   /** When the title launched (ISO), or null when it has not set one (game center 1.19.0). A wishlist signup confirmed
    *  before it makes a founder, so switch the founder ask off once `Date.now() >= Date.parse(launchedAt)`. */
   launchedAt?: string | null;
+  /** When the founder window closes (ISO), or null: a confirmed wishlist signup before it makes a founder. May be later than launchedAt (game center 1.20.0). */
+  foundersCloseAt?: string | null;
   /** Only when `platform` (and `version`) were sent. */
   update?: TitleUpdate | null;
 } & Record<string, unknown>) | TitleError;
@@ -1234,7 +1236,7 @@ export interface FoundersWallOptions {
   limit?: number;
   /** 'include' shows the hub's test founders (a staging page). */
   test?: 'include' | 'exclude';
-  /** ISO; omitted = read from Title.config. */
+  /** ISO, when the founder window closes; omitted = Title.config foundersCloseAt, else launchedAt. */
   launchedAt?: string | null;
   flagUrl?: (countryCode: string) => string;
   locale?: string;

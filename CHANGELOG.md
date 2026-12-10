@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.30.1 — 2026-12-10
+
+- `Founders.mount`: the call to action closes at the FOUNDER WINDOW (`Title.config().foundersCloseAt`, game center 1.20.0), not at launch; a title may keep founders open past launch (Cropsicles and Chessingo: 31 Dec). `foundersCloseAt` is typed on the title config.
+
 ## 0.30.0 — 2026-12-10
 
 - THE WISHLIST AND FOUNDERS UI SHIP IN THE SDK (Joe: no game rebuilds them). Ported from Cropsicles' own pages:

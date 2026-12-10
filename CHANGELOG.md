@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.30.0 — 2026-12-10
+
+- THE WISHLIST AND FOUNDERS UI SHIP IN THE SDK (Joe: no game rebuilds them). Ported from Cropsicles' own pages:
+  - `TygaZen.Wishlist.mount(el, opts)`: the whole wishlist tree (radial field, spring physics, drag, pan, wheel and
+    pinch zoom, node panel, signup form, confirmed dashboard, milestone bar). `opts.personaKey` for a signed-in
+    Tygazen: no email field, one tap.
+  - `TygaZen.Founders.mount(el, opts)`: the founders wall (count, cards, show more, skeletons, offline and empty
+    states, the call to action that closes at launch). `TygaZen.Founders.badge(tier)`: the gold badge for any row.
+  - Both draw in a shadow root and take `theme` (colours, fonts, background) and `copy` (every line) per title.
+- `TygaZen.Wishlist.signupMember(personaKey, opts)`: one tap for a signed-in Tygazen; the answer carries `sentTo`
+  (masked), never the email. Game center 1.0.457.
+- `Title.config()` answers `launchedAt` (ISO or null). Game center 1.19.0.
+
 ## 0.29.0 — 2026-12-10
 
 - RESEND ASKS NO SECOND QUESTION (game center 1.0.455). `Signup.claim()` and `Signup.login()` answer `resendPass`

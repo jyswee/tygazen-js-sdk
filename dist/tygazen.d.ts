@@ -687,6 +687,9 @@ export type TitleConfigResult = ({
   switches: Record<string, boolean>;
   seasons: TitleSeasons;
   links: { downloadPage?: string; play?: string };
+  /** When the title launched (ISO), or null when it has not set one (game center 1.19.0). A wishlist signup confirmed
+   *  before it makes a founder, so switch the founder ask off once `Date.now() >= Date.parse(launchedAt)`. */
+  launchedAt?: string | null;
   /** Only when `platform` (and `version`) were sent. */
   update?: TitleUpdate | null;
 } & Record<string, unknown>) | TitleError;
@@ -1057,6 +1060,11 @@ export declare const TygaZen: {
   /** The title's pre-launch wishlist. No key; the title comes from titleSlug. */
   Wishlist: {
     signup(email: string, opts?: { country?: string; source?: string; ref?: string; handle?: string; planted?: string }): Promise<{ ok: boolean; error?: string; httpStatus?: number; status?: string | number; id?: string; mailed?: boolean; [k: string]: unknown }>;
+    /** One tap for a signed-in Tygazen: the member's own address is mailed (double opt-in); `sentTo` is masked, never the email. Game center 1.0.457. */
+    signupMember(personaKey: string, opts?: { country?: string; source?: string; ref?: string; handle?: string; planted?: string }): Promise<{ ok: boolean; error?: string; httpStatus?: number; status?: string | number; id?: string; mailed?: boolean; sentTo?: string; [k: string]: unknown }>;
+    /** The whole wishlist tree in `el` (give it a size). Reads tree/me, signs up (or, with personaKey, signupMember). */
+    mount(el: HTMLElement, opts?: WishlistViewOptions): { el: HTMLElement; reload(): Promise<void>; destroy(): void; readonly nodes: Array<{ key: string; name: string; kind: string; depth: number; x: number; y: number }> };
+    readonly DEFAULT_THEME: Readonly<Record<string, unknown>>;
     count(): Promise<{ ok: boolean; error?: string; httpStatus?: number; count?: number; confirmed?: number; goal?: number | null; milestones?: unknown[]; next?: unknown; [k: string]: unknown }>;
     tree(node?: string): Promise<{ ok: boolean; error?: string; httpStatus?: number; [k: string]: unknown }>;
     me(id: string): Promise<{ ok: boolean; error?: string; httpStatus?: number; [k: string]: unknown }>;
@@ -1109,6 +1117,12 @@ export declare const TygaZen: {
     wall(opts?: FoundersWallOptions): Promise<FoundersWallResult>;
     /** `standing.earlySupporter` for up to 200 members, keyed on personaKey. No keyless twin. */
     lookup(personaKeys: string[], opts?: FoundersLookupOptions): Promise<Record<string, FounderStatus | null> | FoundersError>;
+    /** The whole founders wall in `el` (shadow DOM). Reads Founders.wall and, for the call to action, Title.config launchedAt. */
+    mount(el: HTMLElement, opts?: FoundersWallOptions): { el: HTMLElement; reload(): void; destroy(): void };
+    /** The gold roundel for any row: a star = Founder, a star in three dots = Recruiter. Any other tier = an empty hidden span. */
+    badge(tier: 'founder' | 'recruiter' | null | undefined, opts?: { size?: number; theme?: Partial<FoundersTheme>; titleName?: string; founderLabel?: string; recruiterLabel?: string; document?: Document }): HTMLSpanElement;
+    badgeSvg(tier: 'founder' | 'recruiter', theme?: Partial<FoundersTheme>): string;
+    readonly DEFAULT_THEME: Readonly<FoundersTheme>;
   };
 
   /**
@@ -1200,3 +1214,47 @@ export declare const DEFAULT_BODY: Readonly<BodyPicks>;
 export declare function isBodyKind(id: string): id is BodyKindId;
 
 export default TygaZen;
+
+/** Founders.mount theme (every key optional; the default is Cropsicles' look). */
+export interface FoundersTheme {
+  bg: string; background: string; panel: string; line: string; card: string; cardLine: string;
+  text: string; dim: string; accent: string; accent2: string;
+  badgeFill: string; badgeRim: string; badgeInk: string;
+  fontDisplay: string; fontBody: string; fontPixel: string; radius: string;
+}
+export interface FoundersWallOptions {
+  titleName?: string;
+  /** What the title calls a founder (default 'Founder'). */
+  noun?: string;
+  theme?: Partial<FoundersTheme>;
+  /** Override any line: kicker, title, sub, one, many, recruiter, since, more, retry, offline, unreadable, empty, cta, ctaNote, closed. */
+  copy?: Partial<Record<'kicker' | 'title' | 'sub' | 'one' | 'many' | 'recruiter' | 'since' | 'more' | 'retry' | 'offline' | 'unreadable' | 'empty' | 'cta' | 'ctaNote' | 'closed', string>>;
+  /** The call to action's link; omitted = no call to action. It closes at launchedAt. */
+  wishlistUrl?: string;
+  limit?: number;
+  /** 'include' shows the hub's test founders (a staging page). */
+  test?: 'include' | 'exclude';
+  /** ISO; omitted = read from Title.config. */
+  launchedAt?: string | null;
+  flagUrl?: (countryCode: string) => string;
+  locale?: string;
+  onCard?: (card: HTMLElement, row: unknown) => void;
+}
+
+export interface WishlistViewOptions {
+  titleName?: string;
+  /** What the title calls a wishlister (default 'Supporter'; Cropsicles: 'Harvester'). */
+  noun?: string;
+  /** Palette (bg: three stops; root, branch, content, harvester, dream), panels, fonts, background: 'saucer' | 'plain'. */
+  theme?: Record<string, unknown>;
+  /** Override any line of copy (strings, or functions where the default is one). */
+  copy?: Record<string, unknown>;
+  /** A signed-in Tygazen: no email field, one tap mails the member's own address. */
+  personaKey?: string;
+  /** Default: read from location.search (?ref=, ?confirm=1&id=, ?confirm=invalid|expired). */
+  ref?: string | null; confirm?: string | null; id?: string | null;
+  /** Sent with the signup (e.g. 'steam'). */
+  source?: string;
+  onSignup?: (result: unknown) => void;
+  reducedMotion?: boolean;
+}

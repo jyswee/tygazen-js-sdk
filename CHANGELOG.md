@@ -1,7 +1,17 @@
 # Changelog
 
-## Unreleased
+## 0.29.0 — 2026-12-10
 
+- RESEND ASKS NO SECOND QUESTION (game center 1.0.455). `Signup.claim()` and `Signup.login()` answer `resendPass`
+  when the send got through; pass it as `Signup.resend(email, { resendPass })` and the human check is not asked
+  again (that inbox only, 30 min, 3 resends). A spent pass is refused like a missing answer (400, `field: 'check'`,
+  with the next question): drop it and ask. Get ready for the check becoming REQUIRED: always send `check` on claim
+  and login.
+
+- `Signup.login(emailOrHandle)`: a returning member may sign in with their HANDLE (with or without the @) as well as
+  their email (FEAT-2026-1210-0010). The call is unchanged; the game center resolves the handle to the member's email,
+  mails the link there and answers only a masked address (`j•••@g•••.com`). An unknown handle answers 404
+  `unknown_handle`. Label your field "Email or handle".
 - Hub tygazen 1.18.0 (no SDK call changes): `Progress.versusLadder` and `Progress.versusAround` rows now carry
   `country` (the member's profile country, or null) and `clanTag` (their clan in this title, or null), as board rows do.
 

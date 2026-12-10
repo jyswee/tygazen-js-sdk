@@ -215,7 +215,9 @@ export type ClaimStatus =
 export type ClaimResult =
   | { ok: true; sentTo?: string;
       /** The token for `Signup.status()` / `Signup.waitForClaim()`. Needs game center 1.0.385. */
-      poll?: string }
+      poll?: string;
+      /** Pass to `Signup.resend(email, { resendPass })`: the send got through, so the resend is not asked the human check again. */
+      resendPass?: string }
   | { ok: false; step: 'handle' | 'claim'; error?: string; status?: number; field?: string; reason?: string; retryIn?: number;
       /** The next question, when the refusal was about the human check. */
       check?: HumanCheck };
@@ -342,9 +344,10 @@ export declare class GameCenterClient {
   humanCheck(): Promise<Envelope<{ ok?: boolean; mode?: string; required?: boolean; check?: HumanCheck | null }>>;
   board(): Promise<Envelope>;
   claim(fields: ClaimFields): Promise<Envelope<{ ok?: boolean; sentTo?: string; message?: string; field?: string }>>;
-  resend(email: string, opts?: { check?: HumanCheckAnswer }): Promise<Envelope>;
+  resend(email: string, opts?: { check?: HumanCheckAnswer; /** From claim() or login(): the send got through, so the resend is not asked the question again (that inbox, 30 min, 3 resends). */ resendPass?: string }): Promise<Envelope>;
   /** POST /auth/join/login : a returning member's sign-in link, carrying the way back. */
-  login(email: string, opts?: { returnUrl?: string; check?: HumanCheckAnswer }): Promise<Envelope<{ ok?: boolean; sentTo?: string; message?: string; field?: string; reason?: string }>>;
+  /** `emailOrHandle`: an address, or a Tygazen handle (a leading @ allowed); game center 1.0.452+ resolves a handle to the member's email and answers only a masked one. */
+  login(emailOrHandle: string, opts?: { returnUrl?: string; check?: HumanCheckAnswer }): Promise<Envelope<{ ok?: boolean; sentTo?: string; message?: string; field?: string; reason?: string }>>;
   /** GET /auth/join/status?poll= . Takes the poll TOKEN; anything else is refused locally as `poll_required`. */
   claimStatus(poll: string): Promise<Envelope<{ ok?: boolean; status?: 'pending' | 'claimed' | 'expired'; player?: { personaKey: string; handle: string }; code?: string; codeTtlMs?: number; reason?: string }>>;
   face(handle: string): Promise<Envelope>;
@@ -835,14 +838,15 @@ export declare const TygaZen: {
      * The raw envelope, as before. A refused human check is `status` 400 or 429 with
      * `data.field === 'check'`, and `data.check` holds the next question.
      */
-    resend(email: string, opts?: { check?: HumanCheckAnswer }): Promise<Envelope>;
+    resend(email: string, opts?: { check?: HumanCheckAnswer; /** From claim() or login(): the send got through, so the resend is not asked the question again (that inbox, 30 min, 3 resends). */ resendPass?: string }): Promise<Envelope>;
     /**
      * "Already a Tygazen? Log in" inside a title: one email, your https returnUrl, and
      * the hub mails a sign-in link that lands the member on it with `?tz_code=`. Unknown
      * emails answer exactly like known ones (anti-enumeration). Replaces openHub({ returnTo }).
      */
-    login(email: string, opts?: { returnUrl?: string; check?: HumanCheckAnswer }): Promise<
-      | { ok: true; sentTo?: string; poll?: string }
+    /** An email or a Tygazen handle (a leading @ allowed); the link goes to the member's email, never echoed in full. */
+    login(emailOrHandle: string, opts?: { returnUrl?: string; check?: HumanCheckAnswer }): Promise<
+      | { ok: true; sentTo?: string; poll?: string; /** Pass to resend(): no second human check. */ resendPass?: string }
       | { ok: false; step: 'login'; error?: string; field?: string; reason?: string; status?: number;
           /** Seconds until another link may be asked for; present on a 429. */
           retryIn?: number;

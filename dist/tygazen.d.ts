@@ -125,6 +125,8 @@ export interface TygaZenConfig {
   roomsProxyUrl?: string;
   /** A BASE: everything after /api/v1/graph is appended. Your proxy sets personaKey to its own signed-in player. */
   graphProxyUrl?: string;
+  /** A BASE: the client appends everything after /api/v1/safety. Your proxy sets personaKey to YOUR session's player. */
+  safetyProxyUrl?: string;
   /** Presence only: what a member's status channel name starts with. Leave unset unless the game center tells you otherwise. */
   presenceChannelPrefix?: string;
   /** The game's OWN player token (guest or account JWT), sent as Authorization: Bearer on every *ProxyUrl call.
@@ -732,6 +734,17 @@ export type GraphRelationResult = (GraphEnvelope & { a: string; b: string; frien
 export interface GraphChange { id: string; op: 'follow' | 'unfollow'; personaKey: string; targetPersonaKey: string; at: string }
 export type GraphChangesResult = (GraphEnvelope & { events: GraphChange[]; nextCursor: string | null; more: boolean }) | GraphError;
 export interface GraphOptions { gameKey?: string }
+
+/** Report + block (hub /api/v1/safety, prod 1.0.461). */
+export type SafetyReason = 'harassment' | 'hate' | 'sexual' | 'spam' | 'cheating' | 'impersonation' | 'other' | 'child_safety' | 'illegal';
+export interface SafetyError { ok: false; error: 'safety-not-configured' | 'personaKey-required' | 'target-required' | 'reason-invalid' | 'note-too-long' | 'blockedKey-required' | 'transport' | 'http'; status?: number; detail?: string | null }
+/** personaKey: the acting member (default TygaZen.Session.player.id). gameKey: backend only. */
+export interface SafetyOptions { gameKey?: string; personaKey?: string }
+export type SafetyTarget = { personaKey: string; clanId?: never } | { clanId: string; personaKey?: never };
+/** status is the report's state ('pending'), which the hub's body names after the HTTP status. */
+export type SafetyReportResult = { ok: true; success?: boolean; reportId: string; status: 'pending' | string | number; repeat?: boolean } | SafetyError;
+export type SafetyBlockResult = { ok: true; status?: number; success?: boolean; personaKey: string; blockedKey: string; blocked: boolean; changed: boolean } | SafetyError;
+export type SafetyBlockedResult = { ok: true; status?: number; success?: boolean; personaKey: string; blocked: string[] } | SafetyError;
 export interface GraphPageOptions extends GraphOptions { limit?: number; cursor?: string; made?: 'here'; favourites?: boolean; q?: string; sort?: 'personaKey' | 'favourite' | 'lastVisited' }
 export interface RoomsError { ok: false; error: 'rooms-not-configured' | 'transport' | 'http'; status?: number; detail?: string | null }
 export type RoomsResult = { ok: true; status?: number; personaKey?: string; pending: boolean; room: Room | null } | RoomsError;
@@ -1174,6 +1187,16 @@ export declare const TygaZen: {
     neighbours(personaKey: string, opts?: Omit<GraphPageOptions, 'made'>): Promise<GraphListResult>;
     neighbourRelation(a: string, b: string, opts?: GraphOptions): Promise<NeighbourRelationResult>;
     neighbourChanges(opts?: { cursor?: string; gameKey?: string }): Promise<NeighbourChangesResult>;
+  };
+  /** Report and block. A block lives on the Tygazen account; isBlocked answers from the list blocked() read. */
+  Safety: {
+    readonly REASONS: readonly SafetyReason[];
+    report(target: SafetyTarget, reason: SafetyReason, note?: string | null, opts?: SafetyOptions): Promise<SafetyReportResult>;
+    block(personaKey: string, opts?: SafetyOptions): Promise<SafetyBlockResult>;
+    unblock(personaKey: string, opts?: SafetyOptions): Promise<SafetyBlockResult>;
+    blocked(opts?: SafetyOptions): Promise<SafetyBlockedResult>;
+    isBlocked(personaKey: string, opts?: { personaKey?: string }): boolean;
+    forget(): void;
   };
 
   /**

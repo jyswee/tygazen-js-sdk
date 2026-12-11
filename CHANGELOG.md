@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.31.0 — 2026-12-11
+
+- REPORT AND BLOCK (`TygaZen.Safety`, game center 1.0.461; App Store guideline 1.2). Same names as com.tygazen 0.28.0:
+  - `Safety.report(target, reason, note?, opts?)`: target `{ personaKey }` (a player) or `{ clanId }` (a clan of this
+    title); `reason` one of `Safety.REASONS` (harassment, hate, sexual, spam, cheating, impersonation, other,
+    child_safety, illegal; the last two are urgent); note up to 500 characters. Answers `{ reportId, status: 'pending' }`;
+    the same open target again answers the same `reportId` with `repeat: true`. Reports reach the game center's
+    moderation queue, acted on within 24 h.
+  - `Safety.block(personaKey, opts?)` / `Safety.unblock(personaKey, opts?)`: `{ blocked, changed }`, idempotent. A block
+    lives on the Tygazen account, in every game; the blocked player is not told.
+  - `Safety.blocked(opts?)`: the acting member's list, newest first, kept for `Safety.isBlocked(personaKey)`, which
+    answers with no call. `Safety.forget()` drops the kept lists.
+  - The acting member defaults to `TygaZen.Session.player.id`; `opts.personaKey` names another (your backend).
+  - From the browser through `safetyProxyUrl` (a BASE: the client appends `/reports`, `/blocks`); your proxy sets
+    `personaKey` to your session's player. From your backend with `{ gameKey }` (scope progress or full).
+  - Not yet: the SDK does not drop a blocked player's presence, challenges or chat by itself; use `isBlocked` where they
+    arrive.
+
 ## 0.30.1 — 2026-12-10
 
 - `Founders.mount`: the call to action closes at the FOUNDER WINDOW (`Title.config().foundersCloseAt`, game center 1.20.0), not at launch; a title may keep founders open past launch (Cropsicles and Chessingo: 31 Dec). `foundersCloseAt` is typed on the title config.

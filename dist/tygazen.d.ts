@@ -744,6 +744,11 @@ export type SafetyTarget = { personaKey: string; clanId?: never } | { clanId: st
 /** status is the report's state ('pending'), which the hub's body names after the HTTP status. */
 export type SafetyReportResult = { ok: true; success?: boolean; reportId: string; status: 'pending' | string | number; repeat?: boolean } | SafetyError;
 export type SafetyBlockResult = { ok: true; status?: number; success?: boolean; personaKey: string; blockedKey: string; blocked: boolean; changed: boolean } | SafetyError;
+/** Who the action sheet is about: a player (handle and face shown) or a clan ("[TAG] Name" and crest shown). */
+export type SafetyUiTarget = { personaKey: string; handle?: string; avatarUrl?: string | null; clanId?: never } | { clanId: string; tag?: string; name?: string; crest?: string | null; personaKey?: never };
+/** Colours, fonts and shape of the safety screens; every key optional over DEFAULT_THEME. Text colours are made legible on their surfaces. */
+export interface SafetyTheme { dim: string; panel: string; panelStroke: string; panelStrokeWidth: number; panelRadius: number; shadow: string; shadowOffset: number; ink: string; heading: string; muted: string; field: string; fieldInk: string; fieldStroke: string; fieldError: string; accent: string; accentInk: string; secondary: string; secondaryInk: string; danger: string; dangerInk: string; buttonRadius: number; gloss: boolean; fontDisplay: string; fontBody: string }
+export interface SafetyUiOptions extends SafetyOptions { theme?: Partial<SafetyTheme>; copy?: Record<string, unknown> }
 export type SafetyBlockedResult = { ok: true; status?: number; success?: boolean; personaKey: string; blocked: string[] } | SafetyError;
 export interface GraphPageOptions extends GraphOptions { limit?: number; cursor?: string; made?: 'here'; favourites?: boolean; q?: string; sort?: 'personaKey' | 'favourite' | 'lastVisited' }
 export interface RoomsError { ok: false; error: 'rooms-not-configured' | 'transport' | 'http'; status?: number; detail?: string | null }
@@ -1132,7 +1137,7 @@ export declare const TygaZen: {
     wall(opts?: FoundersWallOptions): Promise<FoundersWallResult>;
     /** `standing.earlySupporter` for up to 200 members, keyed on personaKey. No keyless twin. */
     lookup(personaKeys: string[], opts?: FoundersLookupOptions): Promise<Record<string, FounderStatus | null> | FoundersError>;
-    /** The whole founders wall in `el` (shadow DOM). Reads Founders.wall and, for the call to action, Title.config launchedAt. */
+    /** The whole founders wall in `el` (shadow DOM). Reads Founders.wall and, for the call to action, Title.config foundersCloseAt (else launchedAt). */
     mount(el: HTMLElement, opts?: FoundersWallOptions): { el: HTMLElement; reload(): void; destroy(): void };
     /** The gold roundel for any row: a star = Founder, a star in three dots = Recruiter. Any other tier = an empty hidden span. */
     badge(tier: 'founder' | 'recruiter' | null | undefined, opts?: { size?: number; theme?: Partial<FoundersTheme>; titleName?: string; founderLabel?: string; recruiterLabel?: string; document?: Document }): HTMLSpanElement;
@@ -1197,6 +1202,13 @@ export declare const TygaZen: {
     blocked(opts?: SafetyOptions): Promise<SafetyBlockedResult>;
     isBlocked(personaKey: string, opts?: { personaKey?: string }): boolean;
     forget(): void;
+    /** The report / block action sheet (UI GDD 10.1-10.3). null for the player themself. */
+    showActions(el: HTMLElement | null, target: SafetyUiTarget, opts?: SafetyUiOptions & { onClose?: (result: { reported: boolean; reportId: string | null; blocked: boolean }) => void }): { el: HTMLElement; close(): void } | null;
+    /** The blocked-players list for the game's settings (UI GDD 10.4). */
+    mountBlockedList(el: HTMLElement, opts?: SafetyUiOptions & { resolve?: (personaKeys: string[]) => Promise<Array<{ personaKey: string; handle: string; avatarUrl?: string | null }>> }): { el: HTMLElement; reload(): Promise<void>; destroy(): void };
+    readonly REASON_LABELS: Readonly<Record<SafetyReason, string>>;
+    readonly DEFAULT_THEME: Readonly<SafetyTheme>;
+    readonly CROPSICLES_THEME: Readonly<SafetyTheme>;
   };
 
   /**
@@ -1254,7 +1266,7 @@ export interface FoundersWallOptions {
   theme?: Partial<FoundersTheme>;
   /** Override any line: kicker, title, sub, one, many, recruiter, since, more, retry, offline, unreadable, empty, cta, ctaNote, closed. */
   copy?: Partial<Record<'kicker' | 'title' | 'sub' | 'one' | 'many' | 'recruiter' | 'since' | 'more' | 'retry' | 'offline' | 'unreadable' | 'empty' | 'cta' | 'ctaNote' | 'closed', string>>;
-  /** The call to action's link; omitted = no call to action. It closes at launchedAt. */
+  /** The call to action's link; omitted = no call to action. It closes at opts.launchedAt if given, else Title.config foundersCloseAt (else launchedAt), checked at mount. */
   wishlistUrl?: string;
   limit?: number;
   /** 'include' shows the hub's test founders (a staging page). */

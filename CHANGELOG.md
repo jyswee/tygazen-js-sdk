@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.32.0 — 2026-12-11
+
+- THE REPORT AND BLOCK SCREENS (UI GDD section 10, Joe's OK 11 Dec; same screens as com.tygazen 0.29.0):
+  - `Safety.showActions(el, target, opts?)`: the action sheet for a player `{ personaKey, handle, avatarUrl }` or a clan
+    `{ clanId, tag, name, crest }` (`el` null = over the page). A bottom sheet on a phone-width page, a centred card from
+    tablet up. Report opens the reason list (the two urgent reasons say they go straight to the safety team), an optional
+    note (500 characters, with a counter) and the confirmation ("We review every report within 24 hours"), which offers
+    "Also block" when the player is not blocked yet. Block asks once and says they are not told; Unblock needs no question.
+    Never shown for the player themself (answers null). `opts.onClose({ reported, reportId, blocked })`.
+  - `Safety.mountBlockedList(el, opts?)`: "Blocked players" with the count ("1 blocked player"), a row per player with
+    Unblock; loading, empty, error with Retry and offline states. Names come from `opts.resolve(personaKeys)`, the names
+    seen when blocking from the sheet, or `Players.verified` (careProxyUrl); an unnamed row reads "A Tygazen", never an id.
+  - Themed with `theme` (`Safety.DEFAULT_THEME`, the hub's look; `Safety.CROPSICLES_THEME`, candy) and `copy`. Text
+    colours are made legible on their surfaces (4.5:1); the theme object the title passes is not changed.
+  - Review pass (11 Dec): every step is a fixed top (target, heading, offline chip, the error with ONE Retry under the
+    header), a middle that alone scrolls (with a fade when there is more) and the pills pinned in a footer, so a short
+    screen never pushes Next/Back away. Block on the first sheet is a normal secondary pill; the 10.3 confirm "Block <handle>"
+    is OUTLINED red on the sheet surface with a drawn block mark (Joe's ruling; the red checked at 4.5:1). A failed block
+    returns to the sheet's actions. The confirmation keeps the target header; the note field has no extra label (the
+    placeholder carries the words). The blocked list has a Close pill under it. Disabled pills: 45% opacity, no gloss.
+- Wishlist tree, phone width (Cropsicles' real tree, 11 Dec): the node card sits under the goal card's MEASURED bottom
+  (+12, re-measured on resize) instead of a fixed top, so a long milestone reward no longer covers the progress bar; the
+  count ("68 harvesters") is one line (its size steps down, never under the floor); on a phone the reward line clamps to
+  two lines with an ellipsis (the whole line in its `title`) and the gate chip stays visible.
+  On a phone the reward line is at the 14-px floor and is cut by measurement, so the visible cut always ends in "…" (the whole line in its `title`); the node card stops 12 above the signup panel (it scrolls inside if its text is longer).
+
 ## 0.31.0 — 2026-12-11
 
 - REPORT AND BLOCK (`TygaZen.Safety`, game center 1.0.461; App Store guideline 1.2). Same names as com.tygazen 0.28.0:

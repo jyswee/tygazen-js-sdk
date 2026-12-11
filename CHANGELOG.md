@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.32.2 — 2026-12-11
+
+- FOUNDERS WALL: a handle sits on ONE line, never broken and never cut with an ellipsis (Joe, via Cropsicles). The card is sized from the widest handle on the page at body size plus its padding, and the grid takes as many columns as that width allows (2 on a 390 phone, 3 on an 820 tablet, 5 at 1440); only an extreme handle shrinks itself toward the 14-px floor, still on one line. Re-fitted on resize, after Show more, and once web fonts load. Phone padding is slimmer so two columns fit.
+
 ## 0.32.1 — 2026-12-11
 
 - WISHLIST FIELD V2 (Joe signed off; UI GDD section 11). The field now holds the game's STRUCTURE only: the root and its categories, opening to their parts. Supporters are never pills in the field any more (68 of them made it unusable, and it could not scale).

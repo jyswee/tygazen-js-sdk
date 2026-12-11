@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.32.1 — 2026-12-11
+
+- WISHLIST FIELD V2 (Joe signed off; UI GDD section 11). The field now holds the game's STRUCTURE only: the root and its categories, opening to their parts. Supporters are never pills in the field any more (68 of them made it unusable, and it could not scale).
+  - The field fits the free area of every viewport on first open (an ellipse sized between the goal card and the panel; pills never touch; text at the 14-px phone floor) and refits when a category opens, the window resizes, or a detail card opens on a wide screen. Drag and zoom still work; "Recentre" appears after a pan.
+  - People are lists: a supporters row under the goal card (the 5 newest, with flags) and "See all"; a category's card lists its supporters (flag, handle, a "You" tag for the signed-in member, "showing the newest N of M" when the read returns fewer than the total); the card has a close button.
+  - Phone and tablet (up to 900 px wide) stack: the signup panel is compact (heading + button; the fields open on the first tap).
+  - Same calls and options as 0.32.0; new copy keys seeAll, recentre, you, founder, close, supporters, peopleHead, peopleNone, peopleMore (BUG-2026-1211-0043).
+
 ## 0.32.0 — 2026-12-11
 
 - THE REPORT AND BLOCK SCREENS (UI GDD section 10, Joe's OK 11 Dec; same screens as com.tygazen 0.29.0):

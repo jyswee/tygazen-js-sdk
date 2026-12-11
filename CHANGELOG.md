@@ -1,16 +1,38 @@
 # Changelog
 
-## 0.32.2 — 2026-12-11
+## 0.33.0 (unreleased) also carries 0.32.2 and 0.32.3
 
-- FOUNDERS WALL: a handle sits on ONE line, never broken and never cut with an ellipsis (Joe, via Cropsicles). The card is sized from the widest handle on the page at body size plus its padding, and the grid takes as many columns as that width allows (2 on a 390 phone, 3 on an 820 tablet, 5 at 1440); only an extreme handle shrinks itself toward the 14-px floor, still on one line. Re-fitted on resize, after Show more, and once web fonts load. Phone padding is slimmer so two columns fit.
+- SESSION RENEW (game center device renew secret; Cropsicles' launch P1, unity BUG-2026-1211-0016): a claimed poll (`Signup.status` / `waitForClaim`) now also carries a renew secret, which the SDK keeps beside the session (`localStorage` `tygazen.renew`) and never returns to the page. `Session.renew()` trades it at `POST /auth/join/renew` for a fresh one-use `code` for YOUR server to redeem at `/api/v1/players/exchange`, with no email, and rotates it; two calls at once are joined into one request (two would read as a stolen copy and the game center revokes both). `{ ok: false, error: 'not_found' | 'no_renew_secret' }` means sign in again. `Session.canRenew`. `Session.signOut()` also retires the secret at the game center. Needs game center with `/auth/join/renew` (not yet on QA or prod).
+- FOUNDERS WALL: handles on ONE line, never broken or ellipsed; cards sized from the widest handle, columns fitted (2 phone / 3 tablet / 5 at 1440), extreme handles shrink to the 14-px floor (released as 0.32.2).
+- `Founders.setWallVisible(visible, opts?)` (game center: per-game founders wall opt-out, Joe 11 Dec): the signed-in member (or `opts.personaKey` server-side) hides themselves from, or returns to, THIS game's founders wall and its counts. Founder status, badge and lookup are untouched; other games' walls are not affected. A write: `{ gameKey }` (progress or full, backend only) or `foundersProxyUrl` + `/wall-visibility` (PUT, the player token as Authorization, your proxy adds the key). Refusals: 404 `not_a_founder`; local `visible-invalid`, `personaKey-required`, `founders-not-configured`.
+- WISHLIST: supporter rows now get their Founder tag from the game center (`founder` on every tree row; game center BUG-2026-1211-0047). The "You" row is the member's own row as the game center marks it (`you`), which only a keyed read can answer: set `wishlistProxyUrl` in `init()` and forward `<wishlistProxyUrl>/tree?node=&viewer=` to `/api/v1/wishlist/tree` with a standing:read key. Without it the tree stays keyless (Founder tags show, no "You"). The 0.32.1 "You" match never fired against the real game center and is gone. `Wishlist.tree(node, { viewer })`.
+- WISHLIST VIEW, Chessingo's three (BUG-2026-1211-0050) and parity with com.tygazen 0.29.2:
+  - `milestones: false` in `Wishlist.mount` options: a title with no milestones hides only the milestone bar and its reward line; the supporters count and the supporters row stay (`::part(goal)` holds all three, so hiding the part lost them).
+  - The field keeps clear of the hint line under the goal card and of the breadcrumb pill at the bottom, in every state (at 1440 with a category open, the hint covered the top label and the breadcrumbs the bottom one).
+  - Opening a category fits THAT category and its parts to the free area; any other pill (the root, a sibling) is drawn only when it lies wholly inside the free area and clear of the others, so no pill is ever cut at the screen edge or drawn under a card. Pan or zoom shows them all; Recentre returns.
+  - Phone and tablet (up to 900 px): the node card is a solid sheet over the signup panel (the panel never shows through), up to the lower 45% of the view; the field refits above it.
+  - A supporter chip is shown whole or not at all, never cut mid-name. The node card's list stops 12 above the bottom of the view on every size (See all at 1440 ran off it).
+  - Pill names are 14 px at least everywhere (desktop was 12) and grow up to 18 px where the field has room; chips and See all are 14 px. Pills push apart only when they really overlap, so they stay where the fit put them.
+- TEXT FLOOR (UI GDD Q1, BUG-2026-1211-0019): no text in the wishlist view or the founders wall is below the tier floor, 14 px on a phone (up to 600 wide), 18 on a tablet (up to 1024), 20 on a desktop. Every size comes from the GDD's five roles (title, heading, body, caption, button) times the tier; captions sit at the floor, as body does. Pixel-font labels (kickers, the gate chip, the badge, the button), the reward line, the Founder tag, the breadcrumbs, Recentre, inputs and the founders wall's Since line, badge and #n are all at it. The field's pills take the floor too (their box scales with the text); where they do not fit, the ring shrinks, never the text. The goal card, signup panel and node card widen with the tier. The founders wall sizes its cards from the widest handle, Since line or badge at these sizes; an extreme handle shrinks toward the tier floor, still on one line.
+  - With reduced motion, a refit (a card opened, a resize) places the pills at once instead of springing them there.
+  - A late web font (the title's pixel face) re-measures the count, the reward line, the chips and the cards.
+  - Wide: the node card starts under the hint line as well as the goal card; the close button never sits over the card's first line.
 
-## 0.32.1 — 2026-12-11
+## 0.33.0 (2026-12-11)
 
-- WISHLIST FIELD V2 (Joe signed off; UI GDD section 11). The field now holds the game's STRUCTURE only: the root and its categories, opening to their parts. Supporters are never pills in the field any more (68 of them made it unusable, and it could not scale).
-  - The field fits the free area of every viewport on first open (an ellipse sized between the goal card and the panel; pills never touch; text at the 14-px phone floor) and refits when a category opens, the window resizes, or a detail card opens on a wide screen. Drag and zoom still work; "Recentre" appears after a pan.
-  - People are lists: a supporters row under the goal card (the 5 newest, with flags) and "See all"; a category's card lists its supporters (flag, handle, a "You" tag for the signed-in member, "showing the newest N of M" when the read returns fewer than the total); the card has a close button.
-  - Phone and tablet (up to 900 px wide) stack: the signup panel is compact (heading + button; the fields open on the first tap).
-  - Same calls and options as 0.32.0; new copy keys seeAll, recentre, you, founder, close, supporters, peopleHead, peopleNone, peopleMore (BUG-2026-1211-0043).
+- REVIEWS: `TygaZen.Reviews`, one review store for every surface (game center `/api/v1/reviews`, FEAT-2026-1211-0041). A
+  Tygazen has one review per title; writing again updates it.
+  - `list({ page, limit, sort, keyless })` -> `{ reviews, publisherNotes, aggregate, page, limit, totalPages, hasMore }`. Reads go
+    `{ gameKey }` (backend) > `reviewsProxyUrl` > keyless `/api/v1/reviews/public?title=` (title opt-in, registered origins);
+    `{ keyless: true }` forces the public read. Each review carries `badges { founder, verifiedBuyer, publisher }`; the
+    publisher's own note comes apart in `publisherNotes`, never in `reviews`, the count or the average.
+  - `summary()` -> the aggregate `{ count, average, averageStars, distribution, badges }`, kept 30 s (`{ fresh: true }` skips it).
+  - `mine()` -> the signed-in member's own review or null (pages the read; the hub read has no author filter).
+  - `submit({ rating 1-5, title?, body 3..2000 })` and `remove()`: the signed-in member's own review, through
+    `reviewsProxyUrl` (POST / DELETE on the base; your proxy sets personaKey from YOUR session) or `{ gameKey }` server-side.
+  - Errors: `reviews-not-configured`, `title-required`, `personaKey-required`, `rating-invalid`, `body-invalid`,
+    `title-too-long`, `malformed`, `transport`, or `http` with the hub's word in detail.
+  - Calls only. The review UI (a list, a stars summary, a write sheet) follows the UI GDD process.
 
 ## 0.32.0 — 2026-12-11
 

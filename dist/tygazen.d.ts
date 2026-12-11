@@ -116,6 +116,8 @@ export interface TygaZenConfig {
    * keyless `/api/v1/founders/public?title=<titleSlug>`.
    */
   foundersProxyUrl?: string;
+  /** The wishlist TREE only, for the signed-in member's own row (`you`): your proxy forwards `<wishlistProxyUrl>/tree?node=&viewer=` to `/api/v1/wishlist/tree` with a standing:read key. */
+  wishlistProxyUrl?: string;
   /**
    * READS only, a BASE: the client appends everything after `/api/v1/title` (`/config?...`). Without
    * it, and without `{ gameKey }`, `Title.config` reads the keyless `/api/v1/title/config/public?title=<titleSlug>`.
@@ -127,6 +129,8 @@ export interface TygaZenConfig {
   graphProxyUrl?: string;
   /** A BASE: the client appends everything after /api/v1/safety. Your proxy sets personaKey to YOUR session's player. */
   safetyProxyUrl?: string;
+  /** A BASE your backend serves for Reviews: GET (list), POST / DELETE (the member's own review); it sets personaKey from YOUR session. */
+  reviewsProxyUrl?: string;
   /** Presence only: what a member's status channel name starts with. Leave unset unless the game center tells you otherwise. */
   presenceChannelPrefix?: string;
   /** The game's OWN player token (guest or account JWT), sent as Authorization: Bearer on every *ProxyUrl call.
@@ -352,6 +356,10 @@ export declare class GameCenterClient {
   login(emailOrHandle: string, opts?: { returnUrl?: string; check?: HumanCheckAnswer }): Promise<Envelope<{ ok?: boolean; sentTo?: string; message?: string; field?: string; reason?: string }>>;
   /** GET /auth/join/status?poll= . Takes the poll TOKEN; anything else is refused locally as `poll_required`. */
   claimStatus(poll: string): Promise<Envelope<{ ok?: boolean; status?: 'pending' | 'claimed' | 'expired'; player?: { personaKey: string; handle: string }; code?: string; codeTtlMs?: number; reason?: string }>>;
+  /** POST /auth/join/renew : the device renew secret for a fresh one-use code and a new secret. 404 = sign in again. */
+  renew(secret: string): Promise<Envelope<{ ok?: boolean; code?: string; codeTtlMs?: number; renewSecret?: string; renewExpiresAt?: string; player?: { personaKey: string; handle: string }; reason?: string }>>;
+  /** POST /auth/join/renew/revoke : retire a renew secret (sign-out). */
+  revokeRenew(secret: string): Promise<Envelope<{ ok?: boolean; revoked?: boolean }>>;
   face(handle: string): Promise<Envelope>;
 }
 
@@ -360,7 +368,15 @@ export declare const Session: {
   readonly player: Player | null;
   readonly isGuest: boolean;
   signIn(player: Player): void;
+  /** Signs out here and retires the device renew secret at the hub (best effort). */
   signOut(): void;
+  /** True when a device renew secret is kept, so renew() can re-link without an email. */
+  readonly canRenew: boolean;
+  /**
+   * A saved session came back: a fresh one-use code for YOUR server to redeem at
+   * POST /api/v1/players/exchange, with no email. error 'no_renew_secret' | 'not_found' means sign in again.
+   */
+  renew(): Promise<{ ok: true; code: string; codeTtlMs: number; player: { personaKey: string; handle: string } } | { ok: false; status?: number; error: string }>;
 };
 
 /** One page of the persona pool, flattened onto the envelope. */
@@ -598,7 +614,7 @@ export interface Standing {
 
 export interface FoundersError {
   ok: false;
-  error: 'founders-not-configured' | 'transport' | 'http' | 'malformed' | 'title-required' | 'test-invalid' | 'persona-keys-required' | 'too-many-persona-keys';
+  error: 'founders-not-configured' | 'transport' | 'http' | 'malformed' | 'title-required' | 'test-invalid' | 'persona-keys-required' | 'too-many-persona-keys' | 'personaKey-required' | 'visible-invalid';
   status?: number;
   detail?: string | null;
 }
@@ -737,6 +753,24 @@ export interface GraphOptions { gameKey?: string }
 
 /** Report + block (hub /api/v1/safety, prod 1.0.461). */
 export type SafetyReason = 'harassment' | 'hate' | 'sexual' | 'spam' | 'cheating' | 'impersonation' | 'other' | 'child_safety' | 'illegal';
+/** Reviews (hub /api/v1/reviews, FEAT-2026-1211-0041). */
+export interface ReviewAuthor { personaKey: string | null; handle: string | null; name: string | null; avatar: string | null; verified?: boolean; profileUrl: string | null }
+/** null = the game center could not tell (the review still reads). */
+export interface ReviewBadges { founder: boolean | null; verifiedBuyer: boolean | null; publisher: boolean | null }
+export interface Review {
+  id: string; rating: number | null; rating10: number | null; title: string | null; body: string; text: string;
+  country: string | null; date: string | null; createdAt: string; permalink: string | null;
+  author: ReviewAuthor; badges: ReviewBadges; [k: string]: unknown;
+}
+export interface ReviewsAggregate {
+  productUrl?: string; count: number; ratedCount?: number; average: number | null; averageStars: number | null;
+  distribution: Record<string, number>; badges?: { founders: number; verifiedBuyers: number };
+}
+export interface ReviewsError { ok: false; error: 'reviews-not-configured' | 'title-required' | 'personaKey-required' | 'rating-invalid' | 'body-invalid' | 'title-too-long' | 'malformed' | 'transport' | 'http'; status?: number; detail?: string | null }
+export type ReviewsPage = { ok: true; status: number; reviews: Review[]; publisherNotes: Review[]; aggregate: ReviewsAggregate; page: number; limit: number; totalPages: number; hasMore: boolean } | ReviewsError;
+export interface ReviewsOptions { gameKey?: string; personaKey?: string; keyless?: boolean }
+export type ReviewWriteResult = { ok: true; status: 200 | 201; reviewId: string; created: boolean } | ReviewsError;
+
 export interface SafetyError { ok: false; error: 'safety-not-configured' | 'personaKey-required' | 'target-required' | 'reason-invalid' | 'note-too-long' | 'blockedKey-required' | 'transport' | 'http'; status?: number; detail?: string | null }
 /** personaKey: the acting member (default TygaZen.Session.player.id). gameKey: backend only. */
 export interface SafetyOptions { gameKey?: string; personaKey?: string }
@@ -1086,7 +1120,7 @@ export declare const TygaZen: {
     mount(el: HTMLElement, opts?: WishlistViewOptions): { el: HTMLElement; reload(): Promise<void>; destroy(): void; readonly nodes: Array<{ key: string; name: string; kind: string; depth: number; x: number; y: number }> };
     readonly DEFAULT_THEME: Readonly<Record<string, unknown>>;
     count(): Promise<{ ok: boolean; error?: string; httpStatus?: number; count?: number; confirmed?: number; goal?: number | null; milestones?: unknown[]; next?: unknown; [k: string]: unknown }>;
-    tree(node?: string): Promise<{ ok: boolean; error?: string; httpStatus?: number; [k: string]: unknown }>;
+    tree(node?: string, opts?: { viewer?: string }): Promise<{ ok: boolean; error?: string; httpStatus?: number; [k: string]: unknown }>;
     me(id: string): Promise<{ ok: boolean; error?: string; httpStatus?: number; [k: string]: unknown }>;
   };
 
@@ -1137,6 +1171,11 @@ export declare const TygaZen: {
     wall(opts?: FoundersWallOptions): Promise<FoundersWallResult>;
     /** `standing.earlySupporter` for up to 200 members, keyed on personaKey. No keyless twin. */
     lookup(personaKeys: string[], opts?: FoundersLookupOptions): Promise<Record<string, FounderStatus | null> | FoundersError>;
+    /**
+     * Show or hide the signed-in member (or `opts.personaKey`, server-side) on THIS title's founders wall. Founder
+     * status is untouched. A write: `{ gameKey }` (progress or full, backend only) or `foundersProxyUrl` + `/wall-visibility`.
+     */
+    setWallVisible(visible: boolean, opts?: { gameKey?: string; personaKey?: string }): Promise<{ ok: true; status: number; personaKey: string; visible: boolean; changed: boolean } | FoundersError>;
     /** The whole founders wall in `el` (shadow DOM). Reads Founders.wall and, for the call to action, Title.config foundersCloseAt (else launchedAt). */
     mount(el: HTMLElement, opts?: FoundersWallOptions): { el: HTMLElement; reload(): void; destroy(): void };
     /** The gold roundel for any row: a star = Founder, a star in three dots = Recruiter. Any other tier = an empty hidden span. */
@@ -1209,6 +1248,22 @@ export declare const TygaZen: {
     readonly REASON_LABELS: Readonly<Record<SafetyReason, string>>;
     readonly DEFAULT_THEME: Readonly<SafetyTheme>;
     readonly CROPSICLES_THEME: Readonly<SafetyTheme>;
+  };
+  Reviews: {
+    /** One page: { reviews, publisherNotes, aggregate, ... }. { keyless: true } forces the public read. */
+    list(opts?: ReviewsOptions & { page?: number; limit?: number; sort?: 'recent' | 'oldest' | 'top' }): Promise<ReviewsPage>;
+    /** The aggregate only, kept 30 s ({ fresh: true } to skip the copy). */
+    summary(opts?: ReviewsOptions & { fresh?: boolean }): Promise<ReviewsAggregate | ReviewsError>;
+    /** The acting member's own review of this title, or null (pages the read; at most 1000 reviews). */
+    mine(opts?: ReviewsOptions): Promise<Review | null | ReviewsError>;
+    /** Write or update the acting member's review: rating 1-5, body 3..2000 characters, title up to 80. */
+    submit(review: { rating: number; title?: string; body: string }, opts?: ReviewsOptions): Promise<ReviewWriteResult>;
+    /** Remove the acting member's review. */
+    remove(opts?: ReviewsOptions): Promise<{ ok: true; status: number; removed: boolean } | ReviewsError>;
+    forget(): void;
+    readonly BODY_MIN: number;
+    readonly BODY_MAX: number;
+    readonly TITLE_MAX: number;
   };
 
   /**
@@ -1294,4 +1349,7 @@ export interface WishlistViewOptions {
   source?: string;
   onSignup?: (result: unknown) => void;
   reducedMotion?: boolean;
+  /** false: a title with no milestones. Hides only the milestone bar and its reward line ("Next: ..." / "All milestones
+   * unlocked!"); the supporters count and the supporters row stay. Default true. */
+  milestones?: boolean;
 }

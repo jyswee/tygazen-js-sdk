@@ -1,5 +1,51 @@
 # Changelog
 
+## 0.34.1 (unreleased)
+
+- NO LONG TASK ON A WISHLIST PAGE'S LOAD (BUG-2026-1212-0031, Cropsicles on 0.34.0: the bundle's evaluation, `init`
+  and `Wishlist.mount`, which their page runs in one inline module, made ONE task of 37 ms at CPU 1x and 81 to 132 ms at
+  CPU 4x; and a 327-332 ms animation frame some seconds after load). No API change, nothing visible changed.
+  - The browser bundle evaluates a namespace on first use. `dist/tygazen.browser.js` used to run every module's body
+    at load, and an obfuscated module decodes its strings as its body runs: ~47 ms of a ~66 ms evaluation at CPU 4x was
+    ~20 modules the page never called. Now Signup, Avatar, the body kinds, Clips, Roster, Progress, News, Care,
+    Founders (and its UI), Title, Players, Rooms, Graph, Presence, Safety (and its UI), Reviews, Profile and the pixel
+    editor (with DiceBear) run on the first read of their namespace. They are all still in the one file; nothing is
+    fetched. `scripts/build-browser.cjs` does it for this bundle only and refuses if `dist/index.js` or `dist/browser.js`
+    stop importing those namespaces the way it expects. The npm ES modules are unchanged. `src/index.js` reads namespace
+    values (`DEFAULT_THEME`, `REASONS`, `ERRORS`, `pixelFace`, ...) through getters, so the same values, read later.
+    One observable difference: `globalThis.PixelOptions` (internal plumbing for the editor, not an API) is set when
+    the avatar, sign-up or the editor is first used, not at import.
+  - The browser bundle's first-task modules (index, browser, identity/client, identity/session, identity/editor-slot,
+    wishlist/index, wishlist/ui) carry base64 strings instead of rc4 (`scripts/build.cjs` obfuscates those seven a second
+    time into `dist/.browser/`, which does not ship on its own). Measured at CPU 4x, cold, with the lazy namespaces: ~51
+    ms with rc4, ~31 ms with base64. Every other module in the bundle, and every file of the npm build, keeps rc4.
+    Control-flow flattening, dead code, the shuffled string array and its wrappers are unchanged for all.
+  - `TygaZen.init` no longer builds the Clips runtime (its 2 s consent check and the consent report) at once: on the
+    first Clips call that needs it, or when the page is next idle (`requestIdleCallback`, at most 2 s; a timer without
+    it). Telemetry, recording and the consent report all still happen.
+  - `Wishlist.mount` builds the view with everything but the canvas out of the layout and reads no width; the next task
+    reads the host's width, sets the layout and type tier and styles and lays out the cards, the task after that the
+    signup panel, and no frame draws before both. On 0.34.0 the parser's finish styled and laid out the whole view in
+    the page's first task (~40 ms at CPU 4x).
+  - The field's ambient frames make pill bitmaps only for the first 4 ms of a frame; a pill without one is drawn straight
+    onto the field (the same drawing a busy frame does) and gets its bitmap in a later frame. A stale base layer is drawn
+    straight onto the field in the frame that finds it stale and redrawn in the next. So no frame can rebuild every
+    bitmap at once. Not reproduced here: the 327 ms frame did not occur on Cropsicles' page in headless or headed Chrome
+    at CPU 1x or 4x (0.34.0, 1440x900, 1920x1080, 390x844, fast and slow network); this bounds the work that 0.33.2's
+    caches can do in one frame.
+  - Measured (headless Chrome, Cropsicles' tree, 1440x900, a page shaped like theirs, 3 runs each, medians): 0.34.0
+    at CPU 4x, longest task to the first fit 90-94 ms warm and 121-136 ms cold; 0.34.1 none over 50 ms, warm or cold,
+    at 1x and 4x, and none in the 25 s after load. CPU 4x warm / cold: bundle evaluation 25 -> 2 / 41 -> 6 ms, init
+    7 -> 0 / 11 -> 2 ms, mount 13 -> 10 / 23 -> 20 ms. Cropsicles' real page with this bundle swapped in (headed
+    Chrome, CPU 4x): 0.34.0 two long tasks (83 and 59 ms), 0.34.1 none.
+  - The settled field is pixel-identical to 0.34.0 (18 captures: Cropsicles and Chessingo; open, a category, See all;
+    390x844, 820x1180, 1440x900; reduced motion, plain background) and every pill rests at the same place with motion
+    on (0.0000 px). Every namespace on the browser bundle answers the same keys, types and values as 0.34.0's.
+- verify (Chrome, the packed tarball): a page shaped like Cropsicles' (the bundle imported by an inline module that
+  calls `init` then `Wishlist.mount`), Cropsicles' tree, 1440x900, CPU 4x, cold (cache off, slow network) and warm: no
+  task over 50 ms from navigation to the first fit, nor in the 25 s after load untouched; bundle evaluation, init and
+  mount timed apart, and the longest animation frame said. The frame-budget checks are unchanged.
+
 ## 0.34.0 (unreleased)
 
 - PROFILE WRITES (FEAT-2026-1212-0011, Joe 12 Dec: every Tygazen face can be changed from a game with the builder this

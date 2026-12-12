@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.33.2 (unreleased)
+
+- WISHLIST FIELD AMBIENT MOTION (Joe, after 0.33.1): 0.33.1 stopped the field's frame loop once it was at rest, and with
+  it the saucer's slow spin and the pills' drift froze. They run again, at a measured cost. Once the springs, tweens and
+  particles are at rest the field draws AMBIENT frames: at most 30 a second, only while the field is on screen
+  (IntersectionObserver on the host) and the page is visible (`visibilitychange`), never with reduced motion. An ambient
+  frame copies the gradient, the saucer's hull and its spokes from a layer drawn once (again only when the canvas size,
+  the camera or the root moves), draws each pill from its own cached bitmap (shadow, fill, dot, name, count; redrawn
+  only when its look changes) and draws only the plates, the links and the pills' places anew. The springs are not
+  stepped in an ambient frame. Input, a resize, data, a font, a tween or particles still run the full-rate path exactly
+  as 0.33.1, then it drops back to ambient. Spin, pulse and drift use the same formulas and speeds as 0.33.0, on the
+  field's own clock: a hidden tab or a field scrolled away pauses it and it resumes where it stopped (a pill moves under
+  0.25 px across the pause).
+  - Measured in Chrome, Cropsicles' tree, CPU 4x slower, 10 s untouched after the intro (390x844 / 1440x900): 0.33.0
+    60 frames/s, main thread busy 11.8% / 13.4%, GPU process 15%; 0.33.1 0 frames (motion frozen); 0.33.2 30 frames/s,
+    main thread busy 3.0 to 3.8%, about 1 ms of tasks a frame, GPU process about 4%.
+  - Nothing in the settled field changed: with reduced motion and the plain background, 18 captures (Cropsicles and
+    Chessingo; open, a category, See all; 390x844, 820x1180, 1440x900) are pixel-identical to 0.33.1 (itself identical
+    to 0.33.0), and with motion on every pill comes to rest at the same place (0.0000 px).
+- MOUNT AND FIRST FIT IN SHORT TASKS (Cropsicles on 0.33.1, staging, 74 harvesters: one 670 ms task by the first fit).
+  Two causes, both fixed:
+  - The bundle's evaluation: javascript-obfuscator's string-array rotation ran a checksum loop in every module at load,
+    455 to 603 ms in one task at CPU 4x. Rotation is off (`scripts/build.cjs`); evaluation is now about 60 ms, in tasks
+    under 50 ms. Every module still has its strings rc4-encoded in a shuffled array.
+  - `Wishlist.mount` itself, 81 to 98 ms at CPU 4x: the first `toLocaleString` (the locale's number data), a read of
+    `document.fonts` (which styles the page) and the first canvas size (which lays it out) all ran inside it. The mount
+    now builds the view and its listeners only, in its phone/tablet layout and type tier from the host's width read
+    before the view exists; the first display frame sizes the canvas (the view's one style and layout); the next task
+    hooks the late-font re-measure and formats the empty count; the tree is laid out in the task after that. The view
+    is laid out exactly as before. `src/wishlist/ui.js` takes the light obfuscation profile (hot code: it draws every
+    frame).
+  - Measured, Cropsicles' tree, CPU 4x: 0.33.0 and 0.33.1 one task of 390 to 560 ms then one of 84 to 91 ms; 0.33.2 no
+    task over 50 ms from navigation (500x701, the bundle imported and mounted in one script, as Cropsicles does).
+- verify (Chrome, the packed tarball), Cropsicles' tree at 390x844 and 1440x900, CPU 4x, motion on and reduced: the
+  fitted field on screen within 1 s of mount; no task over 50 ms from the mount on; the bundle's evaluation task under
+  100 ms; motion on, 20 to 40 ambient frames a second and the main thread busy at most 10% over 10 s untouched, zero
+  frames with the tab hidden and with the field off screen, no jump on return, a dragged pill springs back at full rate
+  and the field returns to ambient; reduced motion, the loop stops within 1 s, zero frames for 2 s, and a wheel wakes it.
+
 ## 0.33.1 (unreleased)
 
 - WISHLIST FIELD PERFORMANCE (Cropsicles launch P1, cropsicles.com on 0.33.0): `Wishlist.mount` drew its canvas on

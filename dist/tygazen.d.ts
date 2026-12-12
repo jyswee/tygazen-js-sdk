@@ -131,6 +131,12 @@ export interface TygaZenConfig {
   safetyProxyUrl?: string;
   /** A BASE your backend serves for Reviews: GET (list), POST / DELETE (the member's own review); it sets personaKey from YOUR session. */
   reviewsProxyUrl?: string;
+  /**
+   * WRITES the member's own profile (0.34.0): a BASE, the client appends everything after `/api/v1/players`
+   * (`/<personaKey>/profile` PATCH, `/<personaKey>/profile/face` PUT). Your proxy refuses any personaKey but
+   * YOUR session's player and forwards method and body with a `profile:write` key. Server-side use passes `{ gameKey }`.
+   */
+  profileProxyUrl?: string;
   /** Presence only: what a member's status channel name starts with. Leave unset unless the game center tells you otherwise. */
   presenceChannelPrefix?: string;
   /** The game's OWN player token (guest or account JWT), sent as Authorization: Bearer on every *ProxyUrl call.
@@ -254,6 +260,13 @@ export interface FaceBuilder {
   openTab(group: string): void;
   /** Checks the handle, then claims. The builder supplies `pixel`. */
   claim(fields: Omit<ClaimFields, 'pixel'>): Promise<ClaimResult>;
+  /**
+   * 0.34.0: this face becomes the member's Tygazen face (`Profile.setFace` with `{ pixel }` in the hub's shape),
+   * for mount's `personaKey` or the signed-in player, through `profileProxyUrl`. Adds one status line under the
+   * builder (`p.tz-hint.tz-save`, unless `saveStatus: false`). Not configured: the face is kept on this device
+   * only and the answer is `{ ok: false, error: 'profile-not-configured' | 'personaKey-required', device: true }`.
+   */
+  saveFace(): Promise<ProfileSaveResult>;
 }
 
 export interface MountOptions {
@@ -261,6 +274,12 @@ export interface MountOptions {
   /** The guest this sign-up carries (see {@link ClaimFields.guestToken}); the builder's claim() sends it unless the claim names its own. */
   guestToken?: string;
   onChange?: (next: PixelConfig, label?: string, tabId?: string) => void;
+  /** Whose face `saveFace()` writes (default: the signed-in `Session.player.id`). Your proxy still checks it. */
+  personaKey?: string;
+  /** Every `saveFace()` answer. */
+  onSave?: (result: ProfileSaveResult) => void;
+  /** `false`: `saveFace()` adds no status line; show the answer yourself. Default true. */
+  saveStatus?: boolean;
   /**
    * The 3D steps (0.25.0), opt-in: the '@tygaria/tygazen/voxel' module
    * (`import * as voxel from '@tygaria/tygazen/voxel'`, or the /voxel/browser bundle). With it
@@ -768,6 +787,31 @@ export interface ReviewsAggregate {
 }
 export interface ReviewsError { ok: false; error: 'reviews-not-configured' | 'title-required' | 'personaKey-required' | 'rating-invalid' | 'body-invalid' | 'title-too-long' | 'malformed' | 'transport' | 'http'; status?: number; detail?: string | null }
 export type ReviewsPage = { ok: true; status: number; reviews: Review[]; publisherNotes: Review[]; aggregate: ReviewsAggregate; page: number; limit: number; totalPages: number; hasMore: boolean } | ReviewsError;
+/** The member's one profile, as the hub answers it after a write. */
+export interface TygazenProfile { personaKey: string; handle: string; displayName: string | null; country: string | null; avatarUrl: string | null }
+/** A profile write the hub took (200). */
+export interface ProfileOk { ok: true; status: number; success?: boolean; personaKey: string; schemaVersion: number; servedAt: string; profile: TygazenProfile }
+/** The hub's refusal words for a profile write (`code`). */
+export type ProfileErrorCode = 'personaKey_invalid' | 'guest_unverified' | 'not_a_member_of_this_title' | 'not found' | 'unknown_field' | 'nothing_to_change'
+  | 'display_name_invalid' | 'display_name_required' | 'display_name_too_long' | 'display_name_reserved' | 'country_invalid'
+  | 'handle_invalid' | 'handle_length' | 'handle_reserved' | 'handle_taken' | 'face_invalid' | 'face_family_not_offered'
+  | 'profile_rate_limited' | 'profile_write_failed' | 'profile_face_failed';
+/**
+ * A profile write that did not happen. `error: 'http'` is the hub's refusal: `code` (= `detail`) is its word, `message`
+ * its sentence (face_invalid names the bad part), `retryAfter` the seconds from Retry-After on 429 profile_rate_limited.
+ */
+export interface ProfileError {
+  ok: false;
+  error: 'profile-not-configured' | 'personaKey-required' | 'handle-required' | 'face-required' | 'nothing-to-change' | 'transport' | 'http';
+  status?: number; code?: ProfileErrorCode | string | null; detail?: string | null; message?: string | null; retryAfter?: number;
+}
+export type ProfileResult = ProfileOk | ProfileError;
+/** What a builder's saveFace() answers: the write (where: 'tygazen'), or device: true when it was only kept on this device. */
+export type ProfileSaveResult = (ProfileOk & { where: 'tygazen' }) | (ProfileError & { device?: true });
+/** A face as the hub takes it: the builder's pixel config, or a cartoon face where the hub offers one. */
+export type ProfileFace = { pixel: PixelConfig } | { spine: Record<string, unknown> } | { fighter: string } | PixelConfig;
+export interface ProfileOptions { /** SERVER-SIDE ONLY, a key scoped profile:write. From a browser set `profileProxyUrl`. */ gameKey?: string }
+
 export interface ReviewsOptions { gameKey?: string; personaKey?: string; keyless?: boolean }
 export type ReviewWriteResult = { ok: true; status: 200 | 201; reviewId: string; created: boolean } | ReviewsError;
 
@@ -1248,6 +1292,22 @@ export declare const TygaZen: {
     readonly REASON_LABELS: Readonly<Record<SafetyReason, string>>;
     readonly DEFAULT_THEME: Readonly<SafetyTheme>;
     readonly CROPSICLES_THEME: Readonly<SafetyTheme>;
+  };
+  /**
+   * The member's ONE Tygazen profile, written from inside the game (0.34.0, hub FEAT-2026-1212-0011): display
+   * name, country, handle and face, the same in every game. `{ gameKey }` (profile:write) from a backend, or
+   * `profileProxyUrl` from the browser. 10 edits per member per hour across every title (429 + retryAfter).
+   */
+  Profile: {
+    /** PATCH /<personaKey>/profile with the fields given: displayName, country (alpha-2, 'OTHER', null clears), handle. */
+    update(personaKey: string, changes: { displayName?: string; country?: string | null; handle?: string }, opts?: ProfileOptions): Promise<ProfileResult>;
+    /** Rename the handle (stored lower-case; handle_invalid, handle_length, handle_reserved, handle_taken). */
+    setHandle(personaKey: string, handle: string, opts?: ProfileOptions): Promise<ProfileResult>;
+    /** PUT /<personaKey>/profile/face. A pixel face is sent as the hub's { seed, parts, colors } only. */
+    setFace(personaKey: string, face: ProfileFace, opts?: ProfileOptions): Promise<ProfileResult>;
+    /** The builder's pixel config as the hub's face: known parts and colours only, no probabilities. */
+    pixelFace(config: PixelConfig): { seed: string; parts: Record<string, string | null>; colors: Record<string, string>; patch?: Array<[number, number, string]> };
+    readonly ERRORS: readonly ProfileErrorCode[];
   };
   Reviews: {
     /** One page: { reviews, publisherNotes, aggregate, ... }. { keyless: true } forces the public read. */

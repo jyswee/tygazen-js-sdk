@@ -190,6 +190,92 @@ pixel recipe is nested at **`avatar.config.pixel`** (`{ seed, parts, colors }`, 
 `fromConfig` takes) and the baked 3D body at **`avatar.body3d`** — `avatar.config` itself is
 the whole avatar config (`family`, `pixel`, `layers`, `spine`), not the pixel recipe directly.
 
+## The member's profile: rename, country, display name, face (0.34.0)
+
+A member has ONE Tygazen profile, the same in every game. A game the member signed in through can
+change it, and every game sees the change. The hub's rules decide; the SDK sends what you give it.
+
+```js
+// Server-side (Node), with a key scoped profile:write (a progress or full key):
+const r = await TygaZen.Profile.setHandle(personaKey, 'new_name', { gameKey: process.env.TYGAZEN_KEY });
+await TygaZen.Profile.update(personaKey, { displayName: 'Kay', country: 'GB' }, { gameKey });   // country null clears it
+await TygaZen.Profile.setFace(personaKey, { pixel: builder.pixel }, { gameKey });                // or { spine } / { fighter } where offered
+
+// In the browser, through YOUR server (no key in the page):
+TygaZen.init({ ..., profileProxyUrl: '/api/tz/players', playerToken: () => myJwt });
+const r = await TygaZen.Profile.setHandle(personaKey, 'new_name');
+
+if (r.ok) show(r.profile);          // { personaKey, handle, displayName, country, avatarUrl }
+else if (r.code === 'handle_taken') say('That name is taken.');
+else if (r.code === 'profile_rate_limited') say(`Try again in ${Math.ceil(r.retryAfter / 60)} min`);
+else say(r.message);                // the hub's sentence; r.status is the HTTP status
+```
+
+A refusal is `{ ok: false, error: 'http', status, code, detail, message, retryAfter? }`; `code` (and
+`detail`, as in every module) is the hub's word:
+
+| Status | `code` | When |
+|---|---|---|
+| 400 | `handle_invalid`, `handle_length`, `handle_reserved` | not `[a-z0-9_]`; not 3..30; a reserved word (stored lower-case) |
+| 409 | `handle_taken` | someone else holds it |
+| 400 | `display_name_*`, `country_invalid` | the hub's display name and country rules |
+| 400 | `face_invalid` | the face is not one the hub knows; `message` names the part |
+| 403 | `face_family_not_offered` | a cartoon face where the hub offers pixel only |
+| 400 | `unknown_field`, `nothing_to_change` | a field the hub does not edit here; an empty body |
+| 403 | `not_a_member_of_this_title` | the member has not signed in through your title |
+| 403 | `guest_unverified` | a guest with no member behind it has no profile |
+| 404 | `not found` | no such member |
+| 429 | `profile_rate_limited` | 10 edits per member per hour, across every title; `retryAfter` = seconds |
+
+Not configured (no `{ gameKey }`, no `profileProxyUrl`): `{ ok: false, error: 'profile-not-configured' }`,
+and nothing is sent. Saving the face the member already wears answers 200 and does not count.
+
+**The builder saves the face.** The face builder (`Signup.mount`, with or without the 3D steps)
+has `saveFace()`: it sends the builder's current face to `PUT /<personaKey>/profile/face` as the
+hub's `{ pixel: { seed, parts, colors } }` (the builder's own `probabilities` and any part or colour
+the hub does not know are left out; `TygaZen.Profile.pixelFace(config)` is the mapping).
+
+```js
+const builder = await TygaZen.Signup.mount(el, { pixel: current, personaKey, onSave: (r) => { if (r.ok) refreshAvatar(r.profile.avatarUrl); } });
+saveButton.onclick = () => builder.saveFace();   // your button; the builder shows the answer
+```
+
+`personaKey` defaults to the signed-in `Session.player.id`. The builder adds one line under itself
+on the first save, `<p class="tz-hint tz-save" role="status">` ("Saving...", "Saved to your
+Tygazen.", or why not, with `data-state` saving | saved | failed | device); `saveStatus: false`
+leaves it out. With no `profileProxyUrl` the face is kept on this device only, as before, and the
+answer is `{ ok: false, error: 'profile-not-configured', device: true }`. On the 3D wizard,
+`save()` is unchanged (the look on this device, synchronously) and `saveFace()` does that and the
+write.
+
+**Your server's proxy.** `profileProxyUrl` is a BASE: the client appends everything after
+`/api/v1/players`, so it calls `PATCH <base>/<personaKey>/profile` and
+`PUT <base>/<personaKey>/profile/face` with the game's own player token. Your server checks the
+player, refuses any personaKey that is not theirs, and forwards the body with the key:
+
+```js
+// Express. TYGAZEN_KEY is scoped profile:write; HUB is your game center (per environment).
+app.use('/api/tz/players', express.json());
+app.all(['/api/tz/players/:pk/profile', '/api/tz/players/:pk/profile/face'], async (req, res) => {
+  const me = await playerFromToken(req.get('authorization'));          // YOUR session, never the page's word
+  if (!me || me.personaKey !== req.params.pk) return res.status(403).json({ success: false, error: 'not_you' });
+  const ok = (req.method === 'PATCH' && req.path.endsWith('/profile')) || (req.method === 'PUT' && req.path.endsWith('/profile/face'));
+  if (!ok) return res.status(405).end();
+  const r = await fetch(`${HUB}/api/v1/players${req.path.replace(/^\/api\/tz\/players/, '')}`, {
+    method: req.method,
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.TYGAZEN_KEY}` },
+    body: JSON.stringify(req.body),
+  });
+  const retry = r.headers.get('retry-after');
+  if (retry) res.set('Retry-After', retry);                             // the page reads retryAfter from it
+  res.status(r.status).type('json').send(await r.text());
+});
+```
+
+Pass `Retry-After` through: without it a 429 reaches the page with no `retryAfter`. If the same
+base also serves `careProxyUrl`'s reads (`/<personaKey>/care`, `/standing`, `/verified`), one
+proxy can serve both: give the reads their own GET routes.
+
 ## The 3D voxel body
 
 One Tygazen, one face, a list of bodies: `TygaZen.Avatar.bodyKinds` (`face2d` = 2D, `voxel` = 3D).

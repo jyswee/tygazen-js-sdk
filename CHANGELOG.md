@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.34.0 (unreleased)
+
+- PROFILE WRITES (FEAT-2026-1212-0011, Joe 12 Dec: every Tygazen face can be changed from a game with the builder this
+  SDK ships, and a game can rename a member's handle). New `TygaZen.Profile`, over the hub's
+  `PATCH /api/v1/players/<personaKey>/profile` and `PUT /api/v1/players/<personaKey>/profile/face` (hub 1.0.476 on QA):
+  - `Profile.update(personaKey, { displayName?, country?, handle? })`, `Profile.setHandle(personaKey, handle)`,
+    `Profile.setFace(personaKey, face)`, plus `Profile.pixelFace(config)` and `Profile.ERRORS`. The display name and
+    country PATCH (FEAT-2026-1209-0078) had no wrapper here before; `update` is it, and `setHandle` is the same PATCH.
+  - Server-side with `{ gameKey }` (a key scoped profile:write), or from the browser through the new `profileProxyUrl`
+    (a BASE: the client appends `/<personaKey>/profile` and `/<personaKey>/profile/face`, with the game's own player
+    token and never a key). The README has the Express proxy a game copies, Retry-After passed through.
+  - 200 answers `{ ok: true, status, personaKey, schemaVersion, servedAt, profile: { personaKey, handle, displayName,
+    country, avatarUrl } }`. A refusal is `{ ok: false, error: 'http', status, code, detail, message, retryAfter? }`:
+    `code` is the hub's word (handle_invalid, handle_length, handle_reserved, handle_taken, face_invalid,
+    face_family_not_offered, unknown_field, nothing_to_change, not_a_member_of_this_title, guest_unverified, ...),
+    and on 429 profile_rate_limited `retryAfter` is the Retry-After header in seconds (delta or HTTP date).
+  - `update` sends only displayName, country and handle; `setFace` sends exactly one of `{ pixel }`, `{ spine }`,
+    `{ fighter }`, and a pixel face as the hub's `{ seed, parts, colors }` (and `patch` when the face has one): the
+    eight parts and eight colour slots of the hub's sanitizer, off (null) only where the hub allows it, hex without
+    `#`. The builder's `probabilities` and any part or slot the hub does not know are not sent.
+- THE BUILDER SAVES TO THE TYGAZEN. `Signup.mount`'s face builder (and the 3D wizard) gains `saveFace()`: the
+  builder's current face goes to `Profile.setFace` for mount's `personaKey` (default the signed-in
+  `Session.player.id`) through `profileProxyUrl`; `onSave(result)` hears every answer. On the first save the builder
+  adds one status line under itself, `p.tz-hint.tz-save` (role status; "Saving...", "Saved to your Tygazen.", or why
+  not; `data-state` saving | saved | failed | device), which `saveStatus: false` leaves out. Before a save the DOM
+  is exactly 0.33.2's. Without `profileProxyUrl` (or a personaKey) nothing is sent: the face is kept on this device
+  as before and the answer says `profile-not-configured` with `device: true`. The wizard's `save()` is unchanged
+  (the look on this device, synchronous); `saveFace()` does that and the write.
+- test 154/154 (16 new: request shape for both clients, every hub refusal mapped, Retry-After in both forms, no key
+  from the browser even with one in init(), the builder's face exactly the hub's shape with unknown parts dropped,
+  the device-only path), test:dist 154/154.
+
 ## 0.33.2 (unreleased)
 
 - WISHLIST FIELD AMBIENT MOTION (Joe, after 0.33.1): 0.33.1 stopped the field's frame loop once it was at rest, and with

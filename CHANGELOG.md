@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.35.0 (unreleased)
+
+- EACH GAME'S OWN WORDS ON THE WISHLIST AND FOUNDERS SCREENS (FEAT-2026-1212-0077, Joe 12 Dec). Through 0.34.1 the
+  wishlist view's default words were Cropsicles' crop-circle ones ("Plant your vote", "the whole field", "you are in the
+  field"), so any title that did not pass every line itself spoke Cropsicles. Nothing visual changed: the default look
+  (`background: 'saucer'`, Cropsicles' palette) is untouched; a per-game look is separate work.
+  - The default lines are neutral now, with no game's vocabulary: "Join the wishlist", "Be first in. Confirm once, no
+    account needed.", "Click a node to vote · drag to pan · scroll to zoom", "Voting on: the whole map", "You're on the
+    list", "Queue position #N", "Not built yet · vote", "The map is resting. ...", the field's accessible name
+    "<title> wishlist map", node kinds "Content" and "The whole map".
+  - A title's words come from the hub: the tree read carries `copy` beside `noun` (the spec's wishlist.copy) and every
+    founders wall read carries `copy` (founders.copy). Each line is the page's `copy` option, else the served line, else
+    the neutral default; page options work exactly as before. The served noun applies when the page passes none.
+  - A served line the view computes from a value is a TEMPLATE: position and numbered take {seq}, sentTo {masked},
+    peopleHead {n}, peopleMore {shown} and {total}; every line may use {noun} and {title}. A name the view does not know
+    stays as written. A page string for one of those lines is now a template too (it used to have to be a function).
+    New lines: `mapLabel` (the field's accessible name). Served markup lines (metaBranch, metaDream, metaShipped) keep
+    `<b>` and escape everything else; unknown keys and non-strings are ignored.
+  - The wishlist panel's words and the hint line stay hidden (visibility, so nothing moves) until the first tree answer,
+    or 1.5 s, so a page never shows the neutral words and then its own. The founders wall puts its served words in on
+    its first answer. The founders kicker default says "on Tygazen" (was "on TygaZen").
+  - Cropsicles' crop-circle words are now served from its own spec (data/games/cropsicles.js on the hub), verbatim, so
+    its screens read as on 0.34.1.
+- A title with NO milestones (the hub serves `totals.milestones` empty, no goal, no next) shows no milestone bar and no
+  reward line, as `milestones: false` does: it used to say "All milestones unlocked!" over an empty bar (Cryst-9).
+  A title with milestones keeps them, all reached included; `milestones: false` (Chessingo) works as before.
+- The clip-telemetry notice ("[Tygazen] clip telemetry is OFF: set clipsProxyUrl ...") is `console.warn`, once a page,
+  same text. As `console.error` on every page that loads the SDK it failed partners' no-console-errors checks (Cryst-9),
+  and a second `init` said it again.
+
 ## 0.34.1 (unreleased)
 
 - NO LONG TASK ON A WISHLIST PAGE'S LOAD (BUG-2026-1212-0031, Cropsicles on 0.34.0: the bundle's evaluation, `init`

@@ -1254,7 +1254,7 @@ export declare const TygaZen: {
     list(opts?: ReviewsOptions & { page?: number; limit?: number; sort?: 'recent' | 'oldest' | 'top' }): Promise<ReviewsPage>;
     /** The aggregate only, kept 30 s ({ fresh: true } to skip the copy). */
     summary(opts?: ReviewsOptions & { fresh?: boolean }): Promise<ReviewsAggregate | ReviewsError>;
-    /** The acting member's own review of this title, or null (pages the read; at most 1000 reviews). */
+    /** The acting member's own review of this title, or null (read with ?author=; an older game center is paged, at most 1000 reviews). */
     mine(opts?: ReviewsOptions): Promise<Review | null | ReviewsError>;
     /** Write or update the acting member's review: rating 1-5, body 3..2000 characters, title up to 80. */
     submit(review: { rating: number; title?: string; body: string }, opts?: ReviewsOptions): Promise<ReviewWriteResult>;

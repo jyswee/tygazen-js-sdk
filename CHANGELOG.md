@@ -1,7 +1,30 @@
 # Changelog
 
+## 0.33.1 (unreleased)
+
+- WISHLIST FIELD PERFORMANCE (Cropsicles launch P1, cropsicles.com on 0.33.0): `Wishlist.mount` drew its canvas on
+  every display frame for as long as the page was open, 60 to 120 a second (Cropsicles measured 22 a second on a busy
+  desktop) with nothing moving, and every one of those frames also made the browser re-blur the glass cards over it.
+  Measured in Chrome at 1568x753 with a GPU, 3 s of an untouched field: GPU process 474 ms busy, page main thread
+  159 ms, compositor 128 ms; now about 0. The frame loop now runs on demand: input, a resize, new data, a late font,
+  a tween, the springs or the particles ask for frames, and it stops once every pill is at rest (within a third of a
+  pixel of where it is going; it is then put exactly there, where the old loop converged). Zero animation frames while
+  the field is still. The saucer's spin and the pills' drift play while the field moves and hold still with it, with
+  no jump when it moves again. A pill's size is measured once per type tier and font instead of with a font parse and
+  `measureText` for every pill pair on every frame.
+  - Nothing in the settled field changed: captures of the field (Cropsicles open, a category open, See all, signed-in
+    member; Chessingo open, category, See all) at 390x844, 820x1180 and 1440x900 are pixel-identical to 0.33.0 with the
+    plain background, and with motion on every pill comes to rest at the same position as 0.33.0 (0.0000 px).
+  - With reduced motion the saucer's plates no longer pulse in brightness once the field is still (0.33.0 kept
+    redrawing them for that alone).
+  - verify (Chrome, the packed tarball) holds it, Cropsicles' tree at 390x844 and 1440x900 with the CPU 4x slower,
+    motion on and reduced: the fitted field on screen within 1 s of mount, no task over 50 ms after mount, the loop
+    stopped within 3 s (1 s reduced), zero animation frames in the next 2 s, and a wheel wakes it and it stops again.
+- Also carries `Reviews.mine()` asking for the member only (`?author=`), below, which landed after the v0.33.0 tag.
+
 ## 0.33.0 (unreleased) also carries 0.32.2 and 0.32.3
 
+- `Reviews.mine()` asks the read for the member only (`?author=<personaKey>`, game center 335abe9): a game center that filters echoes `author` and answers in one call. An older game center ignores the parameter and answers the whole title, so `mine()` still pages it as before (at most 10 pages of 100) and picks the member's review by `author.personaKey`. A personaKey that is not 24 hex is not sent as `author` (the game center would refuse it with 400 `invalid_author`). No API change.
 - SESSION RENEW (game center device renew secret; Cropsicles' launch P1, unity BUG-2026-1211-0016): a claimed poll (`Signup.status` / `waitForClaim`) now also carries a renew secret, which the SDK keeps beside the session (`localStorage` `tygazen.renew`) and never returns to the page. `Session.renew()` trades it at `POST /auth/join/renew` for a fresh one-use `code` for YOUR server to redeem at `/api/v1/players/exchange`, with no email, and rotates it; two calls at once are joined into one request (two would read as a stolen copy and the game center revokes both). `{ ok: false, error: 'not_found' | 'no_renew_secret' }` means sign in again. `Session.canRenew`. `Session.signOut()` also retires the secret at the game center. Needs game center with `/auth/join/renew` (not yet on QA or prod).
 - FOUNDERS WALL: handles on ONE line, never broken or ellipsed; cards sized from the widest handle, columns fitted (2 phone / 3 tablet / 5 at 1440), extreme handles shrink to the 14-px floor (released as 0.32.2).
 - `Founders.setWallVisible(visible, opts?)` (game center: per-game founders wall opt-out, Joe 11 Dec): the signed-in member (or `opts.personaKey` server-side) hides themselves from, or returns to, THIS game's founders wall and its counts. Founder status, badge and lookup are untouched; other games' walls are not affected. A write: `{ gameKey }` (progress or full, backend only) or `foundersProxyUrl` + `/wall-visibility` (PUT, the player token as Authorization, your proxy adds the key). Refusals: 404 `not_a_founder`; local `visible-invalid`, `personaKey-required`, `founders-not-configured`.

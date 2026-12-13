@@ -833,8 +833,16 @@ export interface SafetyTheme { dim: string; panel: string; panelStroke: string; 
  * over the title's served font (whose file is then not fetched); fontDisplay / fontBody / fontPixel (a whole CSS stack)
  * win over it.
  */
-export interface PageFonts { type?: { display?: { family: string }; body?: { family: string }; pixel?: { family: string } } }
-export interface SafetyUiOptions extends SafetyOptions { theme?: Partial<SafetyTheme> & PageFonts; copy?: Record<string, unknown> }
+export interface PageFonts { type?: { display?: { family: string }; body?: { family: string }; pixel?: { family: string } } & PageTypeTokens }
+/**
+ * The type tokens (0.36.1, as Unity's TitleLook maps them), served in a title's theme.type or set on a page theme's type
+ * (which wins key by key): floors per tier (12..32; a floor above 14 / 18 / 20 scales that tier's type scale, as Unity's
+ * RoleSize), upperHeadings (headings upper case), textShadow (headings carry 0 1.5px 1.5px rgba(0,0,0,0.55)).
+ * On the view's own keys: floorPhone / floorTablet / floorDesktop, upperHeadings, textShadow.
+ */
+export interface PageTypeTokens { floors?: { phone?: number; tablet?: number; desktop?: number }; upperHeadings?: boolean; textShadow?: boolean }
+export interface TypeTokenKeys { floorPhone?: number; floorTablet?: number; floorDesktop?: number; upperHeadings?: boolean; textShadow?: boolean }
+export interface SafetyUiOptions extends SafetyOptions { theme?: Partial<SafetyTheme> & TypeTokenKeys & PageFonts; copy?: Record<string, unknown> }
 export type SafetyBlockedResult = { ok: true; status?: number; success?: boolean; personaKey: string; blocked: string[] } | SafetyError;
 export interface GraphPageOptions extends GraphOptions { limit?: number; cursor?: string; made?: 'here'; favourites?: boolean; q?: string; sort?: 'personaKey' | 'favourite' | 'lastVisited' }
 export interface RoomsError { ok: false; error: 'rooms-not-configured' | 'transport' | 'http'; status?: number; detail?: string | null }
@@ -1399,7 +1407,7 @@ export interface FoundersWallOptions {
   titleName?: string;
   /** What the title calls a founder (default 'Founder'). */
   noun?: string;
-  theme?: Partial<FoundersTheme> & PageFonts;
+  theme?: Partial<FoundersTheme> & TypeTokenKeys & PageFonts;
   /** Override any line: kicker, title, sub, one, many, recruiter, since, more, retry, offline, unreadable, empty, cta, ctaNote, closed. */
   copy?: Partial<Record<'kicker' | 'title' | 'sub' | 'one' | 'many' | 'recruiter' | 'since' | 'more' | 'retry' | 'offline' | 'unreadable' | 'empty' | 'cta' | 'ctaNote' | 'closed', string>>;
   /** The call to action's link; omitted = no call to action. It closes at opts.launchedAt if given, else Title.config foundersCloseAt (else launchedAt), checked at mount. */

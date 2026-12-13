@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.36.1 (unreleased)
+
+- THE TITLE'S TYPE TOKENS (BUG-2026-1213-0033, found by unity2godot 13 Dec). 0.36.0's `cleanTheme` dropped
+  `type.floors`, `type.upperHeadings` and `type.textShadow`, which the hub serves and Unity 0.32.1 / Godot apply, so
+  Cryst-9's headings (upperHeadings + textShadow) drew in mixed case with no shadow on the web. They are now kept
+  (cleaned again: floors 12..32 per tier, as the hub's FLOOR_RANGE; booleans only) and applied on the wishlist, the
+  founders wall and the report / block sheet, as Unity's TitleLook maps them:
+  - `upperHeadings`: the headings take `text-transform: uppercase` (wishlist panel title + detail title, the wall's
+    title, the sheet's headings; a handle is a name and is never upper-cased).
+  - `textShadow`: the headings carry Unity's heading shadow, `0 1.5px 1.5px rgba(0,0,0,0.55)`; on the wall the count
+    and on the wishlist the position line take it too (Unity's FoundersWallScreen / WishlistTreeScreen HeadingShadow).
+  - `floors { phone, tablet, desktop }`: the smallest text on that tier. A floor above the default (14 / 18 / 20)
+    scales the tier's whole type scale by floor / default, never under the floor (Unity's RoleSize); a floor below it
+    leaves the scale and only lowers what may shrink to the floor (a long handle on the wall, the wishlist count, the
+    wishlist's pills, Unity's MinText). Each view keeps its own tier edges (wishlist and wall: phone <= 600, tablet
+    <= 1024; the sheet: <= 640, <= 1024), so no-theme layouts do not move.
+  - On a view's theme they are `floorPhone` / `floorTablet` / `floorDesktop`, `upperHeadings`, `textShadow`; a page may
+    set them there or as `theme.type.{floors,upperHeadings,textShadow}`, and the page's wins key by key.
+  - `builder.frames` is still not applied on the web: there is no web builder frame yet. Left for later.
+  - No theme, or a theme without these tokens (or with false / default-or-lower floors), adds no CSS at all: every
+    screen is byte-identical CSS and pixel-identical to 0.36.0.
+
 ## 0.36.0 (unreleased)
 
 - EACH GAME'S OWN LOOK ON THE WISHLIST, FOUNDERS AND SAFETY SCREENS (FEAT-2026-1212-0165, UI GDD section 12, Joe 12

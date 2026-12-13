@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.36.0 (unreleased)
+
+- EACH GAME'S OWN LOOK ON THE WISHLIST, FOUNDERS AND SAFETY SCREENS (FEAT-2026-1212-0165, UI GDD section 12, Joe 12
+  Dec). The hub serves a title's spec `theme` (the GDD 12.3 tokens: colors, shape, type, background, wishlist.palette,
+  wishlist.saucer, founders.badge), cleaned, beside `copy` on the wishlist tree read, on every founders wall read and on
+  Title.config. A title that declares none gets no `theme`, and every screen looks exactly as on 0.35.0.
+  - Each view merges `{ ...DEFAULT_THEME, ...served, ...opts.theme }`: the page's own theme wins key by key, the
+    title's served theme comes next, the default (Cropsicles' look for the wishlist and the wall, the hub look for the
+    report and block sheet) last. The token-to-key table is GDD 12.3: e.g. `colors.heading` is the wishlist's and the
+    wall's `accent`, `colors.accent` the wishlist pill (`button`, flat) and `accent2`, `wishlist.palette.supporter` the
+    wishlist's `harvester`, `shape.buttonRadius` -1 the safety sheet's pill (9999).
+  - The wishlist and the wall restyle from their FIRST answer (the wishlist before its words show, the wall before its
+    cards). The safety sheet has no read of its own: it draws in the theme the wishlist or wall read brought, else it
+    reads Title.config once per `init` and restyles when that lands. A title that serves none keeps the view as mounted.
+  - The SDK cleans the served block again: a colour that is not '#rrggbb' or '#rrggbbaa', a number out of range, an
+    unknown key, an asset off https://prodmedia.tyga.host/public/ is ignored and that key keeps the default. A served
+    text colour is nudged to read at 4.5:1 on its surface (the safety sheet's `legible()` rule, now shared from
+    `title/theme.js`); a page's own colours are the page's call, as before. Colours the wishlist mixes for its pills
+    drop their alpha.
+  - New: wishlist `background: 'image'` with `backgroundImage` (a served `background.imageUrl`), drawn over `bg` to
+    cover the field; the wall takes a served image as its CSS background. A served font with a `url` (our CDN) is
+    added to the page's `document.fonts`; a family without one is the page's to load, as before.
+  - The report and block sheet keeps its see-through dim over the game (Joe 13 Dec, on the captures): `colors.page`
+    is NOT mapped to the sheet's backdrop (GDD 12.3 had page -> safety `dim`). `page` colours only a surface the SDK
+    owns whole: the wishlist field and the founders page. A page may still pass its own `dim`.
+  - THE GAME'S OWN FONTS (Joe 13 Dec: "allow for the in-game fonts used by each game"). Per slot (display, body,
+    pixel): (1) the page's own font wins: `theme.fontDisplay` / `fontBody` / `fontPixel` (a whole stack), or new
+    `theme.type.{display,body,pixel}.family` (a family the page already loaded with @font-face); the served file for
+    that slot is then not fetched. (2) A served family with a `url` (our CDN) is loaded into `document.fonts` under a
+    private alias (`tz-<Family>-<hash>`) with font-display swap; the stack is `'alias', 'Family', <fallbacks>`, so the
+    fallbacks draw at once and the file swaps in; a file that fails is removed from `document.fonts` and the text
+    falls through to the page's own face of that family name (or an installed one), else the fallbacks. (3) No font
+    anywhere: the default stacks, unchanged. The wishlist panel and detail titles now draw in a served or page
+    `display` font (with none they stay in `fontBody`, as before). Only the slots a view draws are fetched (the sheet:
+    display, body). Types: `PageFonts` on the wishlist, founders and safety `theme`.
+  - Types: `TitleTheme`, and `theme` on the Title.config answer.
+  - Not in this release: the sign-up wizard and the pixel editor (GDD 12.4 asks for the tokens as CSS custom properties
+    on the editor root, but names no variables yet), `builder.frames`, and the Unity-only tokens (`youRow`, type floors,
+    `upperHeadings`, `textShadow`).
+
 ## 0.35.0 (unreleased)
 
 - EACH GAME'S OWN WORDS ON THE WISHLIST AND FOUNDERS SCREENS (FEAT-2026-1212-0077, Joe 12 Dec). Through 0.34.1 the

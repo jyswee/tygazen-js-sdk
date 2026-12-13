@@ -729,6 +729,8 @@ export type TitleConfigResult = ({
   launchedAt?: string | null;
   /** When the founder window closes (ISO), or null: a confirmed wishlist signup before it makes a founder. May be later than launchedAt (game center 1.20.0). */
   foundersCloseAt?: string | null;
+  /** The title's own look (UI GDD 12, cleaned by the hub); absent when the title declares none. The SDK's views apply it themselves. */
+  theme?: TitleTheme;
   /** Only when `platform` (and `version`) were sent. */
   update?: TitleUpdate | null;
 } & Record<string, unknown>) | TitleError;
@@ -826,7 +828,13 @@ export type SafetyBlockResult = { ok: true; status?: number; success?: boolean; 
 export type SafetyUiTarget = { personaKey: string; handle?: string; avatarUrl?: string | null; clanId?: never } | { clanId: string; tag?: string; name?: string; crest?: string | null; personaKey?: never };
 /** Colours, fonts and shape of the safety screens; every key optional over DEFAULT_THEME. Text colours are made legible on their surfaces. */
 export interface SafetyTheme { dim: string; panel: string; panelStroke: string; panelStrokeWidth: number; panelRadius: number; shadow: string; shadowOffset: number; ink: string; heading: string; muted: string; field: string; fieldInk: string; fieldStroke: string; fieldError: string; accent: string; accentInk: string; secondary: string; secondaryInk: string; danger: string; dangerInk: string; buttonRadius: number; gloss: boolean; fontDisplay: string; fontBody: string }
-export interface SafetyUiOptions extends SafetyOptions { theme?: Partial<SafetyTheme>; copy?: Record<string, unknown> }
+/**
+ * The game's own fonts on a page theme (0.36.0): a family the page already loaded with @font-face, per slot. It wins
+ * over the title's served font (whose file is then not fetched); fontDisplay / fontBody / fontPixel (a whole CSS stack)
+ * win over it.
+ */
+export interface PageFonts { type?: { display?: { family: string }; body?: { family: string }; pixel?: { family: string } } }
+export interface SafetyUiOptions extends SafetyOptions { theme?: Partial<SafetyTheme> & PageFonts; copy?: Record<string, unknown> }
 export type SafetyBlockedResult = { ok: true; status?: number; success?: boolean; personaKey: string; blocked: string[] } | SafetyError;
 export interface GraphPageOptions extends GraphOptions { limit?: number; cursor?: string; made?: 'here'; favourites?: boolean; q?: string; sort?: 'personaKey' | 'favourite' | 'lastVisited' }
 export interface RoomsError { ok: false; error: 'rooms-not-configured' | 'transport' | 'http'; status?: number; detail?: string | null }
@@ -1367,7 +1375,20 @@ export declare function isBodyKind(id: string): id is BodyKindId;
 
 export default TygaZen;
 
-/** Founders.mount theme (every key optional; the default is Cropsicles' look). */
+/** A title's own look as the hub serves it (UI GDD 12.3, 0.36.0): on Title.config, the wishlist tree read and the founders wall read. */
+export interface TitleTheme {
+  colors?: Partial<Record<'page' | 'card' | 'cardLine' | 'ink' | 'heading' | 'muted' | 'accent' | 'accentInk' | 'secondary' | 'secondaryInk' | 'field' | 'fieldInk' | 'fieldLine' | 'error' | 'danger' | 'dangerInk' | 'info' | 'shadow' | 'youRow' | 'youRowInk', string>>;
+  /** buttonRadius -1 = a full pill. */
+  shape?: { radius?: number; buttonRadius?: number; stroke?: number; shadowOffset?: number; gloss?: boolean };
+  /** A url (our CDN) is loaded into the page on web under a private alias (font-display swap); if it fails the family name falls through to the page's own face, else the view's fallbacks. A family without one is the page's to load. */
+  type?: { display?: { family: string; url?: string }; body?: { family: string; url?: string }; pixel?: { family: string; url?: string }; floors?: { phone?: number; tablet?: number; desktop?: number }; upperHeadings?: boolean; textShadow?: boolean };
+  background?: { kind: 'saucer' | 'plain' | 'image'; imageUrl?: string };
+  wishlist?: { palette?: Partial<Record<'root' | 'branch' | 'content' | 'supporter' | 'dream' | 'link' | 'node' | 'nodeInk' | 'nodeText', string>>; saucer?: { plate?: string; glow?: string } };
+  founders?: { badge?: { fill?: string; rim?: string; ink?: string } };
+  builder?: { frames?: Partial<Record<'avatarFrame' | 'profileCard' | 'panelFrame', { url: string; border?: number[]; window?: number[] }>> };
+}
+
+/** Founders.mount theme (every key optional; the default is Cropsicles' look). The page's theme wins over the title's served one (0.36.0). */
 export interface FoundersTheme {
   bg: string; background: string; panel: string; line: string; card: string; cardLine: string;
   text: string; dim: string; accent: string; accent2: string;
@@ -1378,7 +1399,7 @@ export interface FoundersWallOptions {
   titleName?: string;
   /** What the title calls a founder (default 'Founder'). */
   noun?: string;
-  theme?: Partial<FoundersTheme>;
+  theme?: Partial<FoundersTheme> & PageFonts;
   /** Override any line: kicker, title, sub, one, many, recruiter, since, more, retry, offline, unreadable, empty, cta, ctaNote, closed. */
   copy?: Partial<Record<'kicker' | 'title' | 'sub' | 'one' | 'many' | 'recruiter' | 'since' | 'more' | 'retry' | 'offline' | 'unreadable' | 'empty' | 'cta' | 'ctaNote' | 'closed', string>>;
   /** The call to action's link; omitted = no call to action. It closes at opts.launchedAt if given, else Title.config foundersCloseAt (else launchedAt), checked at mount. */
@@ -1397,8 +1418,8 @@ export interface WishlistViewOptions {
   titleName?: string;
   /** What the title calls a wishlister (default 'Supporter'; Cropsicles: 'Harvester'). */
   noun?: string;
-  /** Palette (bg: three stops; root, branch, content, harvester, dream), panels, fonts, background: 'saucer' | 'plain'. */
-  theme?: Record<string, unknown>;
+  /** Palette (bg: three stops; root, branch, content, harvester, dream), panels, fonts (fontBody, fontPixel, fontDisplay for the headings; or type.X.family, see PageFonts), background: 'saucer' | 'plain' | 'image' (with backgroundImage). Wins over the title's served theme (0.36.0). */
+  theme?: Record<string, unknown> & PageFonts;
   /** Override any line of copy (strings, or functions where the default is one). */
   copy?: Record<string, unknown>;
   /** A signed-in Tygazen: no email field, one tap mails the member's own address. */

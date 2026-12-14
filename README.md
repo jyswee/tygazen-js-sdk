@@ -178,6 +178,31 @@ which answers `{ online, byCountry }` for your own title. A lobby that cannot be
 in `presence.lobby` and never stops friends presence. The count is members connected right now;
 nothing is added to it.
 
+**Players online, guests too.** New in 0.38.0. A player with no Tygazen account counts on your
+title's players-online number and map while your server joins them (`POST /api/v1/presence/guest`,
+a progress or full key). From your backend, one join:
+
+```js
+await TygaZen.Presence.joinGuest({ guestId: installId, country: 'GB' }, { gameKey: process.env.TYGAZEN_KEY });
+// { ok: true, guestId, country, expiresAt, ttlSeconds: 120, rejoinSeconds: 60, ... }
+```
+
+From the page, through your own proxy (`presenceProxyUrl` is a base: the client appends `/guest`;
+your proxy forwards the body with the key):
+
+```js
+TygaZen.init({ titleSlug: 'cropsicles', presenceProxyUrl: '/api/tz/presence' });
+const g = await TygaZen.Presence.joinAsGuest();            // { ok, ..., active }
+TygaZen.Presence.stopGuest();                              // when the guest signs in or leaves
+```
+
+`joinAsGuest` joins again every `rejoinSeconds` while the tab is visible, sends nothing while it is
+hidden and joins at once when it is shown. The id is kept in this browser and the country is the
+region of the browser's language unless you pass `{ guestId, country }`. `guestId` is 8 to 64 of
+`A-Z a-z 0-9 _ -` and never a 24-hex personaKey. A signed-in Tygazen is counted already, so the call
+does nothing for them and says so once. A 400 `guestId_*` stops the loop; a 5xx or no answer keeps
+it. There is no leave call: a guest not joined for 120 s stops counting.
+
 `Avatar.get(handle)` and `Avatar.getMany` are in the surface but **NOT LIVE**: the hub
 route they call (`/auth/join/face`) is not deployed and answers 404 on every host. They
 were documented here as working, which was wrong. There is no public handle-to-face or

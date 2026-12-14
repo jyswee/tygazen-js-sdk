@@ -137,6 +137,12 @@ export interface TygaZenConfig {
    * YOUR session's player and forwards method and body with a `profile:write` key. Server-side use passes `{ gameKey }`.
    */
   profileProxyUrl?: string;
+  /**
+   * Guest presence (0.38.0, hub POST /api/v1/presence/guest): a BASE, the client appends everything after
+   * `/api/v1/presence` (`/guest`). Your proxy forwards the body with a progress or full key (presence:token).
+   * Server-side use passes `{ gameKey }` to `Presence.joinGuest`.
+   */
+  presenceProxyUrl?: string;
   /** Presence only: what a member's status channel name starts with. Leave unset unless the game center tells you otherwise. */
   presenceChannelPrefix?: string;
   /** The game's OWN player token (guest or account JWT), sent as Authorization: Bearer on every *ProxyUrl call.
@@ -903,6 +909,41 @@ export interface PresenceSession {
   on(fn: (friend: PresenceFriend) => void): () => void;
 }
 
+/** A guest join's body. `guestId`: 8 to 64 of A-Z a-z 0-9 _ -, never a 24-hex personaKey. `country`: ISO 3166-1 alpha-2, any case (anything else is not sent; the hub counts it under ZZ). */
+export interface PresenceGuest { guestId: string; country?: string | null }
+/** SERVER-SIDE ONLY, a progress or full key (presence:token). From a browser set `presenceProxyUrl`. */
+export interface PresenceGuestOptions { gameKey?: string }
+/** The hub's 200 for a guest join. Counted until `expiresAt`; join again every `rejoinSeconds`. */
+export interface PresenceGuestJoined {
+  ok: true;
+  status: number;
+  success?: boolean;
+  titleSlug: string;
+  guestId: string;
+  /** The code sent, upper-cased, or null. */
+  country: string | null;
+  expiresAt: string;
+  ttlSeconds: number;
+  rejoinSeconds: number;
+  schemaVersion: number;
+  servedAt: string;
+}
+/**
+ * A guest join that did not land. 'http': the hub's (or your proxy's) refusal, `code` / `detail` its word
+ * (guestId_required, guestId_invalid, guestId_is_a_personaKey, presence_guest_failed). The rest are local and send nothing,
+ * except 'transport' (no answer).
+ */
+export interface PresenceGuestError {
+  ok: false;
+  error: 'http' | 'transport' | 'presence-not-configured' | 'guestId-required' | 'guestId-invalid' | 'guestId-is-a-personaKey' | 'signed-in';
+  status?: number;
+  code?: string | null;
+  detail?: string | null;
+}
+export type PresenceGuestResult = PresenceGuestJoined | PresenceGuestError;
+/** Browser only. Both default: a stable id kept in this browser, and the region of the browser's language. */
+export interface PresenceJoinAsGuestOptions { guestId?: string; country?: string | null }
+
 /** {@link TygaZen.Progress.allPages} — `complete` says whether it reached the end. */
 export type ProgressAllPages = {
   ok: boolean;
@@ -1398,6 +1439,25 @@ export declare const TygaZen: {
    */
   Presence: {
     start(opts: PresenceStartOptions): Promise<PresenceSession | PresenceError>;
+    /**
+     * One guest join (0.38.0): POST `/api/v1/presence/guest` `{ guestId, country? }`. `{ gameKey }` (backend only) posts to
+     * the game center; otherwise `presenceProxyUrl` + `/guest` with the game's own player token. Join again every
+     * `rejoinSeconds` while the guest plays; there is no leave call.
+     */
+    joinGuest(guest: PresenceGuest, opts?: PresenceGuestOptions): Promise<PresenceGuestResult>;
+    /**
+     * Browser: join this page's player as a guest through `presenceProxyUrl` and re-join every `rejoinSeconds` while the
+     * tab is visible (nothing is sent while it is hidden; shown again, it joins at once), until `stopGuest()`. A 4xx that
+     * a retry cannot fix (400 guestId_*, 401, 403, 404) stops it; a 5xx, 429 or no answer keeps it. A signed-in Tygazen
+     * is never joined: `{ ok: false, error: 'signed-in' }`, said once in the console. `active` says whether it runs on.
+     */
+    joinAsGuest(opts?: PresenceJoinAsGuestOptions): Promise<PresenceGuestResult & { active: boolean }>;
+    /** Stop joining; the guest stops counting within ttlSeconds (120) of the last join. */
+    stopGuest(): { ok: true; wasActive: boolean };
+    /** Whether the guest loop is running (it may be paused on a hidden tab). */
+    readonly guestActive: boolean;
+    /** This browser's guest id (`g_` + 32 hex), kept in localStorage, in memory when storage is blocked. */
+    readonly guestId: string;
   };
 
   Clips: {

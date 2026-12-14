@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.38.0
+
+- GUEST PRESENCE (hub POST /api/v1/presence/guest, prod 1.0.501; Joe 14 Dec: the map is all players). A player with no
+  Tygazen account counts on the title's players-online number and map while they are joined.
+  - `Presence.joinGuest({ guestId, country }, { gameKey })`: one join from your backend, POST /api/v1/presence/guest
+    with a progress or full key (presence:token, the same gate as the token route). Without a key it posts
+    `<presenceProxyUrl>/guest` with the game's own player token. `guestId` is checked locally (8 to 64 of
+    A-Z a-z 0-9 _ -, never a 24-hex personaKey: `guestId-required` / `guestId-invalid` / `guestId-is-a-personaKey`,
+    nothing sent); `country` is sent upper-cased when it is two letters and left out otherwise (the hub counts it under
+    ZZ). 200 is the hub's answer (`expiresAt`, `ttlSeconds` 120, `rejoinSeconds` 60); a refusal is
+    `{ ok: false, error: 'http', status, code, detail }` with the hub's word.
+  - `presenceProxyUrl` (new in init): a BASE, the client appends everything after /api/v1/presence (`/guest`).
+  - `Presence.joinAsGuest({ guestId?, country? })` in the browser: joins through `presenceProxyUrl`, then again every
+    `rejoinSeconds` the last answer gave while the tab is visible. Nothing is sent while the tab is hidden; shown again,
+    it joins at once. `stopGuest()` ends it (no leave call: the guest stops counting within 120 s). Defaults: a stable
+    id kept in this browser (localStorage `tygazen.guest`, `g_` + 32 hex; in memory when storage is blocked) and the
+    region of the browser's language (`Intl.Locale(...).maximize().region`; `001`, `419` and no region are not sent).
+    A signed-in Tygazen is never joined: `{ ok: false, error: 'signed-in' }` and, once,
+    `[Tygazen] guest presence skipped: player is signed in`. A 400 `guestId_*` (and a 401, 403 or 404) stops the loop;
+    a 5xx, a 429 or no answer keeps it, and the next beat tries again. `Presence.guestActive`, `Presence.guestId`.
+  - `src/presence/guest.js` is a lazy namespace in the browser bundle, like the rest of Presence.
+
 ## 0.37.0 (unreleased)
 
 - SIGN IN WITH A TYPED CODE (UI GDD 13, BUG-2026-1213-0050; hub POST /auth/join/code). The sign-in mail carries the link

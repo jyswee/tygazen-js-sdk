@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.39.0
+
+- THE WISHLIST IN PORTRAIT (UI GDD 14; Joe signed off the Unity screens 14 Dec, com.tygazen 0.33.1). `Wishlist.mount`
+  on an element TALLER THAN WIDE draws the tree as a list instead of the radial map: the kicker on top; a header that
+  scrolls with the list (heading, lead, the goal card with its reward line whole); one card per category (a 4-px bar in
+  its colour, the name, its count, a chevron) whose parts open as the map's pills in wrapping rows; the node card inline
+  under what it describes; the signup card pinned at the bottom, compact for a guest (the Backing line and the pill; the
+  first tap opens the form), rising 12 above the on-screen keyboard (visualViewport; the list gives way, then the note,
+  then the Backing line). One column: the width less a 16 gutter on a phone, 640 at most, centred, on a tablet. Section 3
+  role sizes (22/17/14/16 phone, 28/22/18/20 tablet, 30/24/20/22 desktop) and the 14.3 heights. A square or wider element
+  keeps the map exactly as it was. Turning the element redraws it in the other layout (a fresh tree read), keeping the
+  typed handle and email and the node being backed; a field with focus holds the layout (a keyboard is not a turn). Same
+  reads, tap rule, words, theme keys and served look as the map; no API change. The layout is chosen in the task after
+  mount (no size read in the page's first task).
+  - verify (Chrome): portrait at 390x844 and 820x1180, the map at 1180x820 and 1440x900; a part's pill tapped with the
+    mouse backs it as the map's canvas pill does (same Backing line, same `planted`); every row and part reachable and
+    tappable; every text at or over the tier floor with the roles at their sizes; keyboard, turn, idle frames and a
+    served theme. The map's field, goal-card and frame-budget checks moved off 390x844 (now the list) to map sizes.
+
 ## 0.38.0
 
 - GUEST PRESENCE (hub POST /api/v1/presence/guest, prod 1.0.501; Joe 14 Dec: the map is all players). A player with no

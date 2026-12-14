@@ -461,6 +461,30 @@ if (done.ok && done.status === 'claimed') {
 `r.poll` is a token for this one sign-in, never the email; `Signup.resend(email)` keeps it.
 `Signup.status(poll)` is a single read. A claimed poll answers three times, so keep the first.
 
+**CHECK YOUR EMAIL with a typed code (0.37.0, UI GDD 13).** The mail carries the link AND a 6-digit code, so a device
+with no mail app (an iPad) can sign in. `Signup.mountInbox` draws the step in your element, in the title's served theme:
+the masked address, six digit boxes (`inputmode="numeric"`, `autocomplete="one-time-code"`; a paste of `482 913` or
+`482-913` fills all six, the sixth digit submits), BACK / SIGN IN, "Send it again" with its 30 s wait and "Use another
+email". The poll runs beside the field; the link opened anywhere or the code typed here, whichever is first, wins, and
+the other is stopped. `onClaimed` is called once, with the same answer either way:
+
+```js
+const r = await TygaZen.Signup.claim({ ... });           // or Signup.login(email)
+const step = TygaZen.Signup.mountInbox(el, {
+  ...r, email,                                            // poll, sentTo, resendPass from the answer; the address typed
+  onClaimed: (done, by) => { /* done.player, done.code (for your server, as with waitForClaim); by: 'poll' | 'code' */ },
+  onBack: () => { /* your claim step */ }, onOtherEmail: () => { /* your email field */ },
+  onHandleTaken: (message) => { /* back to your handle step, with message */ },
+  theme: TygaZen.Signup.CROPSICLES_THEME,                 // optional: over the title's served theme
+});
+```
+
+The field is shown only when the answer carried a `poll` (the code works only on the device that started the sign-in);
+without one the step is the link only. Your own UI can make the call itself: `Signup.signInWithCode(poll, code)` answers
+what a claimed `status()` read answers, or `{ ok: false, reason }` with `wrong_code` (`triesLeft`), `code_expired`,
+`too_many_tries`, `rate_limited` (`retryIn`), `title_mismatch`, `two_factor_required`, `age_confirmation_required`,
+`account_suspended`, `handle_taken`. The words for each are `Signup.CODE_LINES`, the same as the Unity and Godot SDKs.
+
 **The human check.** Before the hub mails a link it can ask one question with six words,
 and it checks the answer server-side (in this SDK from 0.5.0). Read a question, show it as
 six buttons, and send the tapped word back:

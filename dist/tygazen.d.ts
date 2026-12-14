@@ -375,6 +375,8 @@ export declare class GameCenterClient {
   login(emailOrHandle: string, opts?: { returnUrl?: string; check?: HumanCheckAnswer }): Promise<Envelope<{ ok?: boolean; sentTo?: string; message?: string; field?: string; reason?: string }>>;
   /** GET /auth/join/status?poll= . Takes the poll TOKEN; anything else is refused locally as `poll_required`. */
   claimStatus(poll: string): Promise<Envelope<{ ok?: boolean; status?: 'pending' | 'claimed' | 'expired'; player?: { personaKey: string; handle: string }; code?: string; codeTtlMs?: number; reason?: string }>>;
+  /** POST /auth/join/code : sign in with the 6-digit code from the email, on the device holding `poll` (UI GDD 13.3). Spaces and a dash in `code` are dropped; a poll that is not the token or a code that is not 6 digits is refused locally (`poll_required` / `code_format`). `signal` aborts it (`error: 'cancelled'`). */
+  signInWithCode(poll: string, code: string, opts?: { signal?: AbortSignal }): Promise<Envelope<{ ok?: boolean; status?: 'claimed'; player?: { personaKey: string; handle: string }; code?: string; codeTtlMs?: number; reason?: string; message?: string; triesLeft?: number; retryIn?: number }>>;
   /** POST /auth/join/renew : the device renew secret for a fresh one-use code and a new secret. 404 = sign in again. */
   renew(secret: string): Promise<Envelope<{ ok?: boolean; code?: string; codeTtlMs?: number; renewSecret?: string; renewExpiresAt?: string; player?: { personaKey: string; handle: string }; reason?: string }>>;
   /** POST /auth/join/renew/revoke : retire a renew secret (sign-out). */
@@ -981,6 +983,53 @@ export declare const TygaZen: {
      * `timeoutMs` passes (default 15 minutes) or `signal` aborts.
      */
     waitForClaim(poll: string, opts?: { intervalMs?: number; timeoutMs?: number; signal?: AbortSignal }): Promise<ClaimStatus>;
+    /**
+     * Sign in with the 6-digit code from the email (UI GDD 13), on the device that holds `poll` (no email + code form).
+     * A right code answers exactly what a claimed `status()` read answers, so hand it to the same claimed handler.
+     */
+    signInWithCode(poll: string, code: string, opts?: { signal?: AbortSignal }): Promise<
+      | { ok: true; status: 'claimed'; player: { personaKey: string; handle: string }; code?: string; codeTtlMs?: number }
+      | { ok: false; step: 'code'; error?: string; status?: number;
+          reason?: 'code_format' | 'poll_required' | 'wrong_code' | 'code_expired' | 'too_many_tries' | 'rate_limited' | 'title_mismatch'
+            | 'two_factor_required' | 'age_confirmation_required' | 'account_suspended' | 'handle_taken' | string;
+          /** On wrong_code. */ triesLeft?: number; /** Seconds, on rate_limited. */ retryIn?: number }>;
+    /**
+     * CHECK YOUR EMAIL as SDK UI (UI GDD 13.1), the web twin of com.tygazen's wizard Inbox step: the masked address, the
+     * 6-box code field (shown only with a poll token; none = the link-only step), BACK / SIGN IN, "Send it again" with its
+     * 30 s wait and "Use another email". The poll runs beside the field; whichever of the link (anywhere) and the code
+     * finishes first wins, the other is stopped, and `onClaimed` is called once with the claimed answer.
+     * Pass the claim()/login() answer straight in: `mountInbox(el, { ...r, email, onClaimed })`.
+     */
+    mountInbox(el: HTMLElement, opts: {
+      poll?: string;
+      /** The address the person typed: RESEND keys on it. */
+      email: string;
+      /** The hub's masked echo, shown ("j•••@g•••.com"). */
+      sentTo?: string;
+      resendPass?: string;
+      /** A returning member (login()): the link-only words say "signed in". */
+      login?: boolean;
+      onClaimed?(answer: Extract<ClaimStatus, { ok: true }>, by: 'poll' | 'code'): void;
+      onBack?(): void;
+      onOtherEmail?(): void;
+      /** 409 handle_taken: back to the handle step with these words. */
+      onHandleTaken?(message: string): void;
+      /** The sheet's theme keys (Signup.DEFAULT_THEME / CROPSICLES_THEME), over the title's served theme. */
+      theme?: Partial<SafetyTheme> & TypeTokenKeys & PageFonts;
+      /** Override any line of the step (not the code field's lines, which are fixed: CODE_LINES). */
+      copy?: Record<string, unknown>;
+      brand?: string;
+      intervalMs?: number; timeoutMs?: number; gameKey?: string;
+    }): { el: HTMLElement; destroy(): void; flow: { readonly claimedBy: 'poll' | 'code' | null; type(raw: string): boolean; submit(): Promise<void>; resend(): Promise<void>; view(): Record<string, unknown> } };
+    /** The digits of a typed or pasted code, at most 6 ("482 913" and "482-913" -> "482913"). */
+    codeDigits(raw: string): string;
+    /** The code field's lines, word for word as Unity's. */
+    readonly CODE_LINES: Readonly<Record<'helper' | 'wrong' | 'expired' | 'tooMany' | 'twoFactor' | 'age' | 'offline' | 'suspended' | 'titleMismatch' | 'notLive', string>>;
+    /** "We sent a new link and code. Earlier ones no longer work. Check spam if you don't see it." */
+    readonly RESENT_NOTICE: string;
+    /** The step's look: the report / block sheet's theme keys. */
+    readonly DEFAULT_THEME: Readonly<SafetyTheme>;
+    readonly CROPSICLES_THEME: Readonly<SafetyTheme>;
   };
 
   Avatar: {

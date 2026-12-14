@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.37.0 (unreleased)
+
+- SIGN IN WITH A TYPED CODE (UI GDD 13, BUG-2026-1213-0050; hub POST /auth/join/code). The sign-in mail carries the link
+  AND a 6-digit code, so a device with no mail app can sign in. Aligned with com.tygazen's typed-code wizard (Unity
+  9637cf0): the same states, in the same order, with the same words.
+  - `Signup.signInWithCode(poll, code, { signal })`: POST /auth/join/code with X-TygaZen-Title, body `{ poll, code }`.
+    Only on the device holding the poll (no email + code form, 13.6 answer 4). Spaces and a dash in the code are dropped;
+    a poll that is not the 64-hex token or a code that is not 6 digits is refused locally (`poll_required` /
+    `code_format`) and nothing is sent. 200 answers exactly what a claimed `status()` read answers (renew secret kept
+    the same way); a refusal keeps the hub's `reason`, `triesLeft` and `retryIn`. `signal` gives it up (`cancelled`).
+  - `Signup.mountInbox(el, opts)`: CHECK YOUR EMAIL as SDK UI, in a shadow root, in the title's served theme over the
+    report / block sheet's DEFAULT_THEME (CROPSICLES_THEME as a start), made legible. One centred column about 560 wide
+    (phone: full width minus 16 a side). "We sent a link and a code to j•••@g•••.com.", "Open the link on any device, or
+    type the code here.", the Code label, one input drawn as six digit boxes (48 px, never under 44, 8 gap;
+    `inputmode="numeric"`, `autocomplete="one-time-code"`, `pattern="[0-9]*"`), the helper / error slot (the same height
+    in every state), BACK / SIGN IN in one row (enabled at six digits; the sixth digit submits), then "Send it again"
+    (with its 30 s wait, "Send it again in 24 s") and "Use another email".
+  - The race (13.4): the poll keeps running; whichever of the link (opened anywhere) and the code finishes first wins.
+    The code winning stops the poll (a read already out is dropped, its renew secret not kept); the poll winning aborts
+    the code request (AbortController) and ignores its answer. `onClaimed(answer, by)` is called once.
+  - The lines (13.1, 13.6 answer 6), `Signup.CODE_LINES`: wrong code (with "2 tries left." / "1 try left." at two or
+    fewer; the boxes clear and focus returns to the first), run out ("Send it again" becomes the pill), too many tries
+    (boxes disabled until a new code), too many from here (retryIn shown in minutes; digits kept), two-step account,
+    age to confirm, account suspended, started in another game, offline (digits kept), and a hub without the route.
+    409 `handle_taken` hands back to the page's handle step (`onHandleTaken`) with the hub's words.
+  - RESEND that got through: "We sent a new link and code. Earlier ones no longer work. Check spam if you don't see it."
+    (`Signup.RESENT_NOTICE`), empty boxes, the 30 s wait again, the same poll. A refused resend shows the hub's words (or
+    "A link just went out. Try again in 45s.") and counts the hub's wait down.
+  - No poll token (a hub older than 1.0.384): the link-only step (Unity's BuildInbox words), RESEND and USE ANOTHER EMAIL,
+    no poll and no field.
+  - `Signup.status(poll, { signal })` / `waitForClaim`: a read that lands after the stop is dropped (no renew secret kept),
+    and the wait between reads ends at once on the stop.
+
 ## 0.36.1 (unreleased)
 
 - THE TITLE'S TYPE TOKENS (BUG-2026-1213-0033, found by unity2godot 13 Dec). 0.36.0's `cleanTheme` dropped

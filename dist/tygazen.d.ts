@@ -841,15 +841,21 @@ export interface SafetyTheme { dim: string; panel: string; panelStroke: string; 
  * over the title's served font (whose file is then not fetched); fontDisplay / fontBody / fontPixel (a whole CSS stack)
  * win over it.
  */
-export interface PageFonts { type?: { display?: { family: string }; body?: { family: string }; pixel?: { family: string } } & PageTypeTokens }
+export interface PageFonts { type?: { display?: { family: string }; body?: { family: string }; pixel?: { family: string }; heading?: { family: string }; button?: { family: string } } & PageTypeTokens; fontHeading?: string; fontButton?: string }
 /**
  * The type tokens (0.36.1, as Unity's TitleLook maps them), served in a title's theme.type or set on a page theme's type
  * (which wins key by key): floors per tier (12..32; a floor above 14 / 18 / 20 scales that tier's type scale, as Unity's
  * RoleSize), upperHeadings (headings upper case), textShadow (headings carry 0 1.5px 1.5px rgba(0,0,0,0.55)).
  * On the view's own keys: floorPhone / floorTablet / floorDesktop, upperHeadings, textShadow.
+ * GDD 12.3 (15 Dec): textShadow may be { color, x, y } (x, y points -16..16, colour '#rrggbb' / '#rrggbbaa'; any of the
+ * three unusable = the whole object ignored); bold sets each role's base weight (default title, heading, button true;
+ * body, caption false; emphasis a screen draws on purpose stays bold), as boldTitle ... boldButton on the view's keys.
  */
-export interface PageTypeTokens { floors?: { phone?: number; tablet?: number; desktop?: number }; upperHeadings?: boolean; textShadow?: boolean }
-export interface TypeTokenKeys { floorPhone?: number; floorTablet?: number; floorDesktop?: number; upperHeadings?: boolean; textShadow?: boolean }
+export interface TextShadowToken { color: string; x: number; y: number }
+export interface BoldTokens { title?: boolean; heading?: boolean; body?: boolean; caption?: boolean; button?: boolean }
+export interface PageTypeTokens { floors?: { phone?: number; tablet?: number; desktop?: number }; upperHeadings?: boolean; textShadow?: boolean | TextShadowToken; bold?: BoldTokens }
+export interface TypeTokenKeys { floorPhone?: number; floorTablet?: number; floorDesktop?: number; upperHeadings?: boolean; textShadow?: boolean | TextShadowToken;
+  boldTitle?: boolean; boldHeading?: boolean; boldBody?: boolean; boldCaption?: boolean; boldButton?: boolean }
 export interface SafetyUiOptions extends SafetyOptions { theme?: Partial<SafetyTheme> & TypeTokenKeys & PageFonts; copy?: Record<string, unknown> }
 export type SafetyBlockedResult = { ok: true; status?: number; success?: boolean; personaKey: string; blocked: string[] } | SafetyError;
 export interface GraphPageOptions extends GraphOptions { limit?: number; cursor?: string; made?: 'here'; favourites?: boolean; q?: string; sort?: 'personaKey' | 'favourite' | 'lastVisited' }
@@ -1498,7 +1504,10 @@ export interface TitleTheme {
   /** buttonRadius -1 = a full pill. */
   shape?: { radius?: number; buttonRadius?: number; stroke?: number; shadowOffset?: number; gloss?: boolean };
   /** A url (our CDN) is loaded into the page on web under a private alias (font-display swap); if it fails the family name falls through to the page's own face, else the view's fallbacks. A family without one is the page's to load. */
-  type?: { display?: { family: string; url?: string }; body?: { family: string; url?: string }; pixel?: { family: string; url?: string }; floors?: { phone?: number; tablet?: number; desktop?: number }; upperHeadings?: boolean; textShadow?: boolean };
+  type?: { display?: { family: string; url?: string }; body?: { family: string; url?: string }; pixel?: { family: string; url?: string };
+    /** GDD 12.3 (15 Dec): the heading lines' and the pill labels' own faces; unset, each keeps the face it draws in today. */
+    heading?: { family: string; url?: string }; button?: { family: string; url?: string };
+    floors?: { phone?: number; tablet?: number; desktop?: number }; upperHeadings?: boolean; textShadow?: boolean | TextShadowToken; bold?: BoldTokens };
   background?: { kind: 'saucer' | 'plain' | 'image'; imageUrl?: string };
   wishlist?: { palette?: Partial<Record<'root' | 'branch' | 'content' | 'supporter' | 'dream' | 'link' | 'node' | 'nodeInk' | 'nodeText', string>>; saucer?: { plate?: string; glow?: string } };
   founders?: { badge?: { fill?: string; rim?: string; ink?: string } };

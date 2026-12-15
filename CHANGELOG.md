@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.40.0 (2026-12-15)
+
+- THE TITLE THEME'S FOUR SLOTS ADDED 15 DEC (UI GDD 12.3 "Added 15 Dec", chessingo's BUG-2026-1215-0006; the hub serves
+  them on the title theme, services/titleTheme.js typeOf). On the wishlist (map and portrait list), the founders wall,
+  the report / block sheet and the sign-up wizard's CHECK YOUR EMAIL step:
+  - `type.heading { family, url? }` and `type.button { family, url? }`: the heading lines' face and the pill labels'
+    face, cleaned, loaded (a CDN url under its private alias, font-display swap, once per file) and stacked exactly as
+    `display` / `body` / `pixel` are. A page may set `theme.type.heading` / `type.button` (a family it loaded) or
+    `fontHeading` / `fontButton` (a whole stack); the page's wins and the served file for that slot is not fetched.
+  - `type.bold { title, heading, body, caption, button }`: each role's BASE weight. The default (title, heading,
+    button true; body, caption false) is what each line ships with and adds no CSS; a role set the other way is 700
+    (true) or 400 (false). Emphasis a screen draws on purpose is not a role and stays as it is: an error line, a
+    handle, your own row, a link, a chip, the counts, a `<b>`. On a view: `boldTitle` ... `boldButton`.
+  - `type.textShadow` widened to `{ color, x, y }`: x and y points in -16..16, colour `#rrggbb` or `#rrggbbaa`; any of
+    the three unusable and the whole object is ignored (the default, no shadow, stays). It draws on the lines that take
+    today's shadow (the headings; the wishlist's position line; the wall's count) at that colour and offset, the blur
+    kept at today's 1.5 px. `true` is still today's shadow, `false` none.
+  - No pill texture (GDD 12.3 DECLINED it).
+  - The roles per surface (GDD section 3, as Unity's screens give them; the selector tables sit beside each view's CSS):
+    wishlist title = the heading line (h1, the portrait's title), heading = the node card's name and the portrait's
+    category names, buttons = Wishlist, Copy, See all, Recentre; the wall: title = its title, no heading line, buttons =
+    Show more, Retry and the wishlist link; the sheet: heading = the step's question, buttons = its pills; CHECK YOUR
+    EMAIL: title = its heading (Unity draws every step title as TypeRole.Title), buttons = its pills. Not a role on any
+    surface: the pixel-face lines, fields and code boxes, the tree's own node pills (canvas and portrait parts).
+  - With no theme, and with a theme that sets none of these keys (or sets them at their defaults), every screen is
+    pixel-identical to 0.39.3: the CSS is byte-identical (test/title-theme.test.mjs), and in Chrome each surface is
+    screenshot-identical to the 0.39.3 bundle with no theme and with a 0.36.x theme (scripts/verify-browser.cjs, with
+    TYGAZEN_BASELINE_DIST pointing at a 0.39.3 dist/; without it those lines SKIP out loud). The same checks serve each
+    slot alone and show only its own role's lines move, only that property.
+  - BUG-2026-1213-0033 re-checked: type.floors, upperHeadings and textShadow are kept and applied (0.36.1, and on the
+    CHECK YOUR EMAIL step since it took the theme); builder.frames is still not used on the web (no web builder frame).
+  - Types: `TitleTheme.type.heading` / `button` / `bold`, `textShadow: boolean | TextShadowToken`, `BoldTokens`,
+    `PageFonts.fontHeading` / `fontButton`, `TypeTokenKeys.boldTitle` ... `boldButton`.
+
 ## 0.39.3
 
 - THE WISHLIST MAP ON A PHONE ON ITS SIDE (BUG-2026-1214-0213, BUG-2026-1214-0241; parity with com.tygazen 0.33.4).

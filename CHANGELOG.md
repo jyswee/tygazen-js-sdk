@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.39.2
+
+- RELEASE FIX: 0.39.1 on npm was published from a dist built before its change, so it shipped 0.39.0's code (measured in
+  Chrome from the published package: the sign-in code screen's pills still 52 on a tablet). A `prepack` script now builds
+  dist from src on every `npm pack` / `npm publish`, so a package can no longer carry a stale build. Carries 0.39.1's
+  change (tablet action pills 56) and the portrait wishlist of 0.39.0, both built fresh from this tag.
+
+## 0.39.1
+
+- ACTION PILLS AT THE FLEET HEIGHT (UI GDD 5, decided 14 Dec): on a tablet the sign-in code screen's and the report
+  sheet's action pills are 56 tall (were 52; phone 52 and desktop 56 unchanged), as in com.tygazen 0.33.3 and Godot.
+
 ## 0.39.0
 
 - THE WISHLIST IN PORTRAIT (UI GDD 14; Joe signed off the Unity screens 14 Dec, com.tygazen 0.33.1). `Wishlist.mount`

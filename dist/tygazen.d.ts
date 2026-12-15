@@ -1266,7 +1266,7 @@ export declare const TygaZen: {
     signup(email: string, opts?: { country?: string; source?: string; ref?: string; handle?: string; planted?: string }): Promise<{ ok: boolean; error?: string; httpStatus?: number; status?: string | number; id?: string; mailed?: boolean; [k: string]: unknown }>;
     /** One tap for a signed-in Tygazen: the member's own address is mailed (double opt-in); `sentTo` is masked, never the email. Game center 1.0.457. */
     signupMember(personaKey: string, opts?: { country?: string; source?: string; ref?: string; handle?: string; planted?: string }): Promise<{ ok: boolean; error?: string; httpStatus?: number; status?: string | number; id?: string; mailed?: boolean; sentTo?: string; [k: string]: unknown }>;
-    /** The whole wishlist tree in `el` (give it a size). Reads tree/me, signs up (or, with personaKey, signupMember). */
+    /** The whole wishlist tree in `el` (give it a size). Reads tree/me, signs up (or, with personaKey, signupMember). An `el` taller than wide shows the tree as a list (UI GDD 14: category cards, the parts as pills, the signup card pinned at the bottom); square or wider, the radial map. Turning redraws in the other layout, keeping what was typed and the node backed. */
     mount(el: HTMLElement, opts?: WishlistViewOptions): { el: HTMLElement; reload(): Promise<void>; destroy(): void; readonly nodes: Array<{ key: string; name: string; kind: string; depth: number; x: number; y: number }> };
     readonly DEFAULT_THEME: Readonly<Record<string, unknown>>;
     count(): Promise<{ ok: boolean; error?: string; httpStatus?: number; count?: number; confirmed?: number; goal?: number | null; milestones?: unknown[]; next?: unknown; [k: string]: unknown }>;

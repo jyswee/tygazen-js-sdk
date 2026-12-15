@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.39.3
+
+- THE WISHLIST MAP ON A PHONE ON ITS SIDE (BUG-2026-1214-0213, BUG-2026-1214-0241; parity with com.tygazen 0.33.4).
+  With Chessingo's real tree at 844x390 the panel ran across the bottom and left the field a 14-px strip: the root pill
+  sat under the panel. In chessingo's own page the ELEMENT is shorter still (844x320, 932x370) and the open form was cut
+  at its top edge.
+  - The narrow layout (the panel across the bottom) is now 900 wide or less AND at least 3/4 of its width tall; a view on
+    its side keeps the wide layout and, its safe area under 560 high, the short treatment: the compact form for a guest,
+    a 360 panel, the node card a sheet over the panel's column (so the field keeps the band left of the panel), no hint
+    line and no crumbs (in a ~180-high band they left an opened category's parts no room; Unity keeps its crumbs, a
+    listed difference). A phone on its side reads in the phone tier (UI GDD 2: 844x390 is phone, 14).
+  - The goal card keeps to the band left of the panel when the panel reaches up beside it; a card under 440 wide stacks
+    its reward line under the count. The reward line is never cut (it was two lines and an ellipsis on a narrow view).
+  - The panel is never taller than the element: it scrolls inside it.
+  - In a band that short, pills the vertical parting cannot part are parted sideways too, and an opened category that
+    still touches is laid in rows; a field that already fits is untouched.
+- 44 TAPS (UI GDD 5 and Q6): See all (was 32), Recentre (40), Copy, the fields and the crumbs are 44 or more; a map
+  pill's tap area is the drawn pill grown to 44 about its centre (the nearest centre wins between two). The Wishlist
+  pill is an action pill: 44 on a phone on its side, 52 upright, 56 on a tablet or desktop. The web map has no
+  screen-level Close (the page owns its navigation); the node card's close is 44.
+- THE SAFE AREA: env(safe-area-inset-*) (non-zero under viewport-fit=cover), applied only where the element reaches the
+  screen's edge, keeps the goal card, the panel, the node card, Recentre and the field clear of the notch and the bars.
+- verify (Chrome): Chessingo's prod tree (test/fixtures/wishlist-chessingo-prod-*.json) at 844x390 and in 844x320 and
+  932x370 elements, open, a category, See all and the open form; Cropsicles and the Chessingo-like tree at 844x390; a
+  simulated notch (CDP Emulation.setSafeAreaInsetsOverride) at 844x390 and status/home bars at 1180x820; every card
+  inside the element's safe area and none over another; every tap target 44; the Wishlist pill's height; every pill's
+  tap area 44 with a probe under it; with the mouse, a tap 20 under a pill opens it and a dragged pill springs back;
+  the goal card's reward line whole (no word broken) at 844x390, 844x320, 1180x820 and 1280x800.
+
 ## 0.39.2
 
 - RELEASE FIX: 0.39.1 on npm was published from a dist built before its change, so it shipped 0.39.0's code (measured in

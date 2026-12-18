@@ -542,6 +542,38 @@ shape was correct, it was simply never written down.
 returns `{ ok: false, step: 'handle' }` when the handle is taken, so you only need
 `checkHandle` directly for as-you-type feedback.
 
+## Seats (local multiplayer)
+
+A second player on Player 1's screen (game center FEAT-2026-1217-0026). The rules:
+
+- **P1 stays signed in.** A seat never touches `Session`, the renew secret or any `localStorage` key; it is an object
+  you hold for the session and drop when it ends.
+- **P2 is an invited Tygazen (email code) or a guest.**
+- **A guest match earns nothing:** post nothing for it. A result posted with `guestMatch: true` gets 409 unless the
+  title set `guestMatchEarns`.
+- **Tag results `seating: "same-screen"`.**
+- **A same-country 1v1 earns no country points, but ratings and badges count.**
+
+```js
+// An invited Tygazen: the hub mails them a 6-digit code (5 minutes, 3 tries)
+const seat = await TygaZen.Seat.emailCode('kaywren', player1.personaKey, matchId, { check });   // an address or a handle
+if (!seat.ok) { /* seat.reason: seat_host_unknown | seat_self, or the human check / cap, as on Signup.login */ }
+// seat.sentTo is the masked address to show; then Player 2 types the code:
+const p2 = await seat.redeem(typed);
+if (p2.ok) {
+  // p2 = { handle, personaKey?, avatarUrl?, returnCode }. returnCode is ONE use: send it to YOUR server, which
+  // exchanges it with your title key at POST /api/v1/players/exchange. The exchange says who Player 2 is.
+} else {
+  // p2.reason: wrong_code (p2.triesLeft) | too_many_tries | code_expired  (TygaZen.Seat.REASONS)
+}
+
+// A guest: local, no network. guest.avatarUrl is the stock face (Avatar.placeholder) as a data: URI.
+const guest = TygaZen.Seat.guest('Blue Fox');   // { isGuest: true, callsign: 'Blue Fox', avatarUrl }
+```
+
+An address with no Tygazen gets the same answer as one with, and nothing is mailed: the code simply never comes. The hub
+never gives a seat a renew secret; if an answer ever carried one, `redeem` retires it at the hub at once and drops it.
+
 ## No key goes in a browser
 
 Every identity route is **keyless and public** — the same routes the hub's own join

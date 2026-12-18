@@ -1,5 +1,155 @@
 # Changelog
 
+## 0.41.0 (2026-12-18)
+
+- THE PAD KEYBOARD ON THE SIGN-UP CODE STEP (BUG-2026-1218-0025, UI GDD 15.3 item 6, as com.tygazen and Godot): CHECK
+  YOUR EMAIL (`Signup.mountInbox`) opens the numeric pad keyboard when its code field is activated from a pad, as the
+  seat screens do: a slot at the foot of the column after the actions and links; South types, East deletes, Start
+  submits, Esc or a physical key closes it; the sixth digit submits as before; a key or a tap opens nothing.
+  `mountInbox` returns its `nav`, as `Seat.show` does. On the web the handle and email steps are the game's own page.
+
+- THE SIGN-UP AND SEAT PILLS KEEP THE SIGNED-OFF LABEL (BUG-2026-1218-0015, as com.tygazen WizardScreen / SeatScreen
+  AccentPillInk / SecondaryPillInk and Godot 0.35.0): CHECK YOUR EMAIL's and the seat screens' filled pills (`.pri`,
+  `.sec`, inbox.js, which the seat screens share) drew the inks `legible()` nudges (Cryst-9's white became #262626).
+  `legible()` now also keeps the game's own inks (`accentPillInk`, `secondaryPillInk`) and the pills draw them with
+  `pillLabelCss`: Cryst-9 primary white on #1f9eeb outlined #166fa4 (5.46:1); a Cropsicles candy green primary white on
+  #3ec43e outlined #121212 (18.73:1) and its secondary white on #3385f0 (3.65:1) outlined #245da8 (6.55:1); the hub
+  default, a red accent and the page-set CROPSICLES_THEME unchanged (byte-identical CSS). The pad keyboard's keys and
+  the safety sheet keep the nudged inks, as Unity's do. THE FOUNDERS WALL'S CALL TO ACTION IN A TITLE'S LOOK (as
+  FoundersWallScreen.ThemedPill): with a served accent, Join the wishlist is the accent with the served accentInk (else
+  white) through `pillLabelCss`: Cryst-9 white on #1f9eeb outlined #166fa4, the candy white on #3ec43e outlined
+  #121212, red white on #e3122f (4.78:1, no outline); with no served accent (the default) it is as it ships.
+
+- THE FILLED WISHLIST BUTTON KEEPS THE SIGNED-OFF LABEL (BUG-2026-1218-0014, as com.tygazen AccentPillInk /
+  AccentPillOutline, Unity 0.31.0, BUG-2026-1212-0023, UI GDD 15.5): the portrait's and the map's Wishlist button drew
+  `buttonInk`, the served accentInk nudged to read on the button (Cryst-9's white became #262626 on #1f9eeb). The label
+  is now the served ink as it is (`accentPillInk`), and where it is under 4.5:1 on the fill it is drawn with an outline,
+  a 1 px text-shadow ring in the fill darkened 30 % (else near-black), which reads at 4.5:1 against the label
+  (`pillInk` / `pillLabelCss` in title/theme.js). Cryst-9: white on #1f9eeb (2.94:1) outlined #166fa4 (5.46:1);
+  Cropsicles' candy green: white on #3ec43e (2.29:1) outlined #121212 (18.73:1); a red accent: white (4.78:1), no
+  outline; the default: #14161b on the lime gradient (7.37:1), no outline. The founders wall's Join the wishlist takes
+  the same rule on its own ink (the page colour on the heading colour): it reads in every look tested (12.53 / 14.74 /
+  4.78 / 14.30:1), so no outline. `buttonInk` keeps its nudge for its other uses (the share and copy buttons, the
+  hint); a page that sets its own `buttonInk` sets the label. Default, red and every founders wall byte-identical.
+
+- A SPACE KEY FOR THE GUEST CALLSIGN (BUG-2026-1218-0012): the callsign defaults to "GUEST 2", but the pad keyboard
+  opened on it was the handle / email layout, which has no space, so a pad player who deleted the default could not
+  type the space back. New pad-keyboard kind `callsign` (`OSK_LAYOUTS.callsign` / `callsignWide`): the text keys in the
+  same order, six or ten a row, then one last row holding a single Space key the full width of the keyboard, drawn as
+  the word (`OSK_LABELS.space`, aria-label "Space"). `oskApply(v, 'space', { kind: 'callsign' })` appends a space;
+  the text and numeric layouts never do. The seat screens' callsign field opens `callsign`; the code stays numeric,
+  the handle / email stays text; a physical keyboard is unchanged. The wide layout keeps its own Space row: on a
+  phone on its side (844x390) the keyboard with its echo is 354 tall and fits. Tests: nav (layouts, oskApply, the
+  rendered key, the CSS span), kbd-screens (a pad on the callsign field, 360x740 and 844x390: East deletes to GUEST,
+  the d-pad reaches Space, South types it, PLAY seats "GUEST 2").
+
+- THE CONTRAST LEFTOVERS (BUG-2026-1218-0004, aligned with com.tygazen): (1) a part's pill in the portrait list: its
+  SOON (the palette's dream #b34fff on the world pill's #4a432f, 2.56:1 in every look) and its count take `onPage` with
+  the pill's fill as the surface: the node colour when it reads at 4.5:1, else the pill's ink (`nodeText`), else
+  near-white / near-black; SOON is now white there, 9.87:1. (2) The filled Wishlist button already reads in every look
+  (`buttonInk` = `readable(accentInk, 4.5, button)`: Cryst-9 #262626 on #1f9eeb, 5.15:1); unchanged, now asserted.
+  (3) The crumbs' "›" is decoration (WCAG 1.4.3 exempts it from contrast): it keeps the line colour and is
+  `aria-hidden="true"`, never focused. (4) The founders wall over a red page: its see-through card left no ink at 4.5:1
+  (near-black 4.19:1); `cardThatReads(card, under, min, ink)` (src/title/theme.js) raises the card's alpha the least
+  that lets the card's ink, near-white or near-black read (the red look: white 0.05 -> 0.126, near-black 4.53:1), and
+  returns a card whose ink reads exactly as given, so the default and Cryst-9 walls are pixel-identical. Tests: the
+  card-text test's near-white / near-black exception is gone; new own-fill test (pills, Wishlist, the wall's call to
+  action, default, Cryst-9, red), separator test (aria-hidden, tabIndex -1, crumbs in the key order), cardThatReads test.
+
+- TEXT ON A CARD READS ON THE CARD (BUG-2026-1218-0003; com.tygazen `WishlistTreeScreen.OnCard`): on a served look
+  whose accent is its page red (and no card colour of its own), the accent texts on the wishlist's cards (the goal count,
+  the Next target, the launch tag, See all, the node card's badge, name, tags and "Pick one", the backed node on the
+  signup card, an open category's name, the crumbs' current one) read 2.56-3.74:1 on the dark see-through cards, and the
+  founders wall's numbers and Since dates 1.95:1 on its see-through cards. Each card text now takes the same rule as the
+  page text, `onPage`, with the CARD as the surface: `cardOn(card, under)` (src/title/theme.js) lays the card (a colour
+  or a gradient's stops, with their alpha) over each stop of the page; the text keeps its colour where it reads at 4.5:1
+  there, else the card's ink (`text`), else near-white / near-black. No new theme slot.
+  - Wishlist portrait and map: goal card (chip), signup card, category and map node card (panel), portrait node card
+    (field, on the page or in a category); also a category's count and Soon, the position, the share link, the
+    message and branch lines on the signup card (same keys on the same cards; not drawn in the measured states).
+  - Founders wall: a founder's card (card over panel over page): number, handle, Since, tier, Show more; the panel's
+    message and retry.
+  - The default look draws byte-identical. Cryst-9 changes only where it failed: its accent on its secondary goal card
+    (the Next target and See all, 3.97:1) takes its ink. On the red look's founders cards nothing reaches 4.5:1 (white
+    over red, lightened by the see-through panel), so they take the rule's last step, near-black, 4.19:1 (was 1.95-4.20).
+
+- TEXT ON THE PAGE READS ON THE PAGE (BUG-2026-1218-0001; com.tygazen 668504d, `WishlistTreeScreen.OnPage`): lines drawn
+  straight on the page, not on a card, took the card's tokens, so a title whose served page colour is its accent (or
+  whose default muted grey sits on a red page) got unreadable text. Each such line now takes `onPage` (src/title/theme.js,
+  beside `contrast` / `readable`): its own colour when it reads on every stop of the page (4.5:1 body, 3:1 a large bold
+  heading), else the theme's on-accent ink (`buttonInk`, the served `accentInk`), else near-white `#fafafa` /
+  near-black `#121212`, whichever contrasts more. No new theme slot.
+  - The wishlist portrait: the kicker (WISHLIST NOW, only the top bar's: the signed-up card's kicker is on the card),
+    the heading, the lead and the resting line.
+  - The founders wall (the same defect, found by the new test): the kicker, the title, the sub line, the count, its
+    label and the line under the call to action. A served colour was already nudged on the page; the default muted grey
+    on a served red page was not (2.22:1). The wall has no on-accent ink, so it goes to near-white / near-black.
+  - The wishlist map: its one page line, the hint (dim at 80%); where dim does not read it takes onPage's colour at 100%.
+  - A look whose page text reads is drawn as before: the default and Cryst-9 portraits are byte-identical before and
+    after. One that did not is not: verify's 0.36.x theme (cream page #f3efe6) drew the portrait's kicker in its info
+    blue #1971c2 at 4.38:1, under 4.5; it now takes the on-accent ink (#1a1a1a), so `npm run verify` against a
+    TYGAZEN_BASELINE_DIST from 0.40.0 reports that portrait as DIFFERS (the map is pixel-identical).
+  - Tests: test/kbd-screens.test.mjs + 3 (headless Chrome, read off the drawn DOM: every text whose nearest painted
+    surface is the page, in the default look, Cryst-9 cyan and a served red page with a red accent and heading, on the
+    portrait, the founders wall and the map; onPage's order and the resting line). Mutation (onPage returning the colour
+    unchanged) fails all three.
+
+- KEYS AND PADS ON EVERY TYGAZEN SCREEN (UI GDD 15.3 items 1-10, FEAT-2026-1217-0078, Cropsicles desktop), through the
+  one focus manager (`src/identity/nav.js`), no new pattern:
+  - Newly wired: the face builder and its nine tabs (`Signup.mount`, and the wizard's 3D steps through it: Esc is the
+    wizard's Back, on Customise the game's `onBack`; Start is `onPrimary`), the wishlist map and portrait list and their
+    signup card, the founders wall. Already wired, now complete: CHECK YOUR EMAIL, the report sheet, the blocked list,
+    the seat screens. The SDK has no web screens of its own for the join email / handle steps, profile, clans or news
+    (the game's page draws those; see the wizard's header), so there is nothing there to wire.
+  - First focus (item 1): CHECK YOUR EMAIL opens on its code field (`autofocus: false` to opt out); the report sheet on
+    its first action, the reason step on its first reason, the note step on the note; focus survives every redraw.
+  - Enter (item 8): in a single-line field it presses the step's primary action (SEND CODE, SIGN IN, the wishlist's
+    signup button); in the report note it stays a new line. A Cmd/Ctrl+V of the whole code (spaces and a dash ignored)
+    anywhere on a code step fills the boxes and submits (`pastedCode` in src/identity/inbox.js).
+  - The human check (item 9): the number keys 1-9 press the tiles in reading order (`[data-pick]`), never while a text
+    field has focus; Enter / Space on the focused tile.
+  - Esc = BACK everywhere: a step's BACK, a sheet's close (the reason and note steps step back first), an open wishlist
+    card closes, else the game's `onBack`. The ring shows only after a key or pad (`:focus-visible` semantics, drawn
+    from `data-nav`), in the title's `focusRing` (now read from the served theme on every screen) at 3:1.
+  - Inline screens (in the game's page) keep the page's Tab order at their ends, leave a key an element already handled
+    to it, and poll the pads only while focus is inside them (no frame at rest).
+
+- THE SEAT SCREENS, CONTROLLER NAVIGATION, FULL-SCREEN PAGES (UI GDD 15.1-15.3, for capture sign-off; FEAT-2026-1217-0026,
+  Cryst-9 FEAT-2026-1217-0020, Cropsicles FEAT-2026-1217-0006):
+  - `TygaZen.Seat.show({ host, seatIndex, device, theme, copy, sessionId, el, onDone })` draws A choose (I HAVE A
+    TYGAZEN / PLAY AS GUEST), B invite (handle or email, the human check), C the 6-digit code (the 13.1 step and states,
+    5 minutes, 3 tries), D seated (avatar + handle, or a guest callsign, 12 characters, default `GUEST 2`), each headed
+    PLAYER 2 (3, 4), in the 15.2 words. `done` resolves `{ ok, seatIndex, isGuest, seat, handle, personaKey?,
+    avatarUrl?, returnCode }`, a guest seat, or `{ ok: false, cancelled: true }`. `src/identity/seat-ui.js`.
+  - One focus manager for every SDK screen (`src/identity/nav.js`): order by where things are drawn, Tab / arrows /
+    Enter / Space / Esc = BACK, the Gamepad API (d-pad and stick with a 0.5 deadzone and 180 ms repeat, South / East /
+    Start), `device` so only the player's own pad drives a screen, the `focusRing` token at 3:1 shown only after a key or
+    pad, and a pad keyboard (numeric for the code; letters, digits and @ . _ - for a handle). Wired into the seat
+    screens (modal), CHECK YOUR EMAIL and the blocked list (inline: only when focus is inside), and the report sheet.
+  - Full-screen page mode as theme options (`src/identity/page.js`): `page`, `pageImage` + `pageScrim` (default 40% of
+    the page colour), `focusRing`, `dimOverGame`; the column follows the window (phone less 16 a side, tablet 560-720,
+    desktop 40% clamped 640-960) and the tier is the window's. Applied to the seat screens; every existing screen's
+    look is unchanged (verify: pixel-identical to 0.40.0 with no theme and with a 0.36.x theme). The served theme's
+    `colors.pageScrim` and `colors.focusRing` are read.
+
+- SEATS (LOCAL MULTIPLAYER), game center FEAT-2026-1217-0026, the same names as com.tygazen's `TygaZen.Seat`:
+  - `TygaZen.Seat.emailCode(handleOrEmail, hostPersonaKey, sessionId, { returnUrl?, check? })` posts
+    `/auth/join/login` with `seat: { host }` and answers a seat (`poll`, masked `sentTo`, `sessionId`, kept on the seat
+    and never sent) or a refusal `{ ok: false, step: 'seat', field, reason }`: `seat_host_unknown`, `seat_self`, or the
+    human check and the cap as on `Signup.login`. `GameCenterClient.login` takes `seat: { host }`.
+  - `seat.redeem(code)` posts `/auth/join/code` and answers `{ ok: true, handle, personaKey?, avatarUrl?, returnCode }`;
+    `returnCode` is one use, for your SERVER to exchange at `POST /api/v1/players/exchange`. Refusals keep `reason`:
+    `wrong_code` (`triesLeft`), `too_many_tries`, `code_expired` (`TygaZen.Seat.REASONS`). Nothing is stored; a
+    `renewSecret` in an answer (the hub sends none for a seat) is revoked at once and dropped.
+  - `TygaZen.Seat.guest(callsign)`: local, no network; `isGuest: true`, the callsign, and the stock face
+    (`Avatar.placeholder`) as `avatarUrl`.
+  - The rules (README "Seats (local multiplayer)"): P1 stays signed in; P2 is an invited Tygazen (email code) or a
+    guest; a guest match earns nothing (post nothing; `guestMatch: true` gets 409 unless the title set
+    `guestMatchEarns`); tag results `seating: "same-screen"`; a same-country 1v1 earns no country points, but ratings
+    and badges count.
+  - test/seat.test.mjs: seat.host on the wire, a seat answer with no renew secret, the defensive revoke, every refusal,
+    a guest sends nothing, and Player 1's kept session and renew secret byte-identical after a seat redeem.
+
 ## 0.40.0 (2026-12-15)
 
 - THE TITLE THEME'S FOUR SLOTS ADDED 15 DEC (UI GDD 12.3 "Added 15 Dec", chessingo's BUG-2026-1215-0006; the hub serves

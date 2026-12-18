@@ -275,8 +275,14 @@ export interface FaceBuilder {
   saveFace(): Promise<ProfileSaveResult>;
 }
 
-export interface MountOptions {
+export interface MountOptions extends KeyNavOptions {
   pixel?: PixelConfig;
+  /** A pad's Start (and nothing else): the game's NEXT for the face step (UI GDD 15.3). */
+  onPrimary?(): void;
+  /** true: focus moves to the open tab when the builder opens as its own step (default false: the page keeps its focus). */
+  autofocus?: boolean;
+  /** The 15.3 ring's colour: focusRing, else accent (default the Tygazen red), at 3:1. */
+  theme?: { focusRing?: string; accent?: string };
   /** The guest this sign-up carries (see {@link ClaimFields.guestToken}); the builder's claim() sends it unless the claim names its own. */
   guestToken?: string;
   onChange?: (next: PixelConfig, label?: string, tabId?: string) => void;
@@ -378,7 +384,7 @@ export declare class GameCenterClient {
   resend(email: string, opts?: { check?: HumanCheckAnswer; /** From claim() or login(): the send got through, so the resend is not asked the question again (that inbox, 30 min, 3 resends). */ resendPass?: string }): Promise<Envelope>;
   /** POST /auth/join/login : a returning member's sign-in link, carrying the way back. */
   /** `emailOrHandle`: an address, or a Tygazen handle (a leading @ allowed); game center 1.0.452+ resolves a handle to the member's email and answers only a masked one. */
-  login(emailOrHandle: string, opts?: { returnUrl?: string; check?: HumanCheckAnswer }): Promise<Envelope<{ ok?: boolean; sentTo?: string; message?: string; field?: string; reason?: string }>>;
+  login(emailOrHandle: string, opts?: { returnUrl?: string; check?: HumanCheckAnswer; /** A same-screen seat invitation: Player 1's personaKey (see TygaZen.Seat). */ seat?: { host: string } }): Promise<Envelope<{ ok?: boolean; sentTo?: string; message?: string; field?: string; reason?: string }>>;
   /** GET /auth/join/status?poll= . Takes the poll TOKEN; anything else is refused locally as `poll_required`. */
   claimStatus(poll: string): Promise<Envelope<{ ok?: boolean; status?: 'pending' | 'claimed' | 'expired'; player?: { personaKey: string; handle: string }; code?: string; codeTtlMs?: number; reason?: string }>>;
   /** POST /auth/join/code : sign in with the 6-digit code from the email, on the device holding `poll` (UI GDD 13.3). Spaces and a dash in `code` are dropped; a poll that is not the token or a code that is not 6 digits is refused locally (`poll_required` / `code_format`). `signal` aborts it (`error: 'cancelled'`). */
@@ -388,6 +394,82 @@ export declare class GameCenterClient {
   /** POST /auth/join/renew/revoke : retire a renew secret (sign-out). */
   revokeRenew(secret: string): Promise<Envelope<{ ok?: boolean; revoked?: boolean }>>;
   face(handle: string): Promise<Envelope>;
+}
+
+/** A refused seat call. `reason`: seat_host_unknown | seat_self (field 'seat'), wrong_code (with `triesLeft`), too_many_tries, code_expired, or the human check / cap / rate_limited reasons as on login. */
+export interface SeatRefusal { ok: false; step: 'seat'; error?: string; status?: number; field?: string; reason?: 'seat_host_unknown' | 'seat_self' | 'wrong_code' | 'too_many_tries' | 'code_expired' | string; triesLeft?: number; retryIn?: number; check?: HumanCheck }
+/** Player 2 signed in for the seat. `returnCode` is ONE use: your SERVER exchanges it at POST /api/v1/players/exchange (the authority for who they are). Nothing is kept. */
+export interface SeatRedeemed { ok: true; handle: string | null; personaKey?: string; avatarUrl?: string; returnCode: string | null; codeTtlMs?: number }
+/** One seat on Player 1's screen: an invited Tygazen (after emailCode) or a guest. In memory only. */
+export interface Seat {
+  readonly ok: true;
+  readonly isGuest: boolean;
+  readonly sessionId: string | null;
+  /** The sign-in's poll token (invited seats). */
+  readonly poll: string | null;
+  /** The hub's masked echo of the address ("j•••@g•••.com"). */
+  readonly sentTo: string | null;
+  readonly resendPass: string | null;
+  /** A guest's callsign. */
+  readonly callsign: string | null;
+  /** Filled in by redeem(). */
+  readonly handle: string | null;
+  readonly personaKey: string | null;
+  readonly avatarUrl: string | null;
+  /** Type the code from Player 2's email. 3 tries per code, 5 minutes. A guest seat answers poll_required and sends nothing. */
+  redeem(code: string, opts?: { signal?: AbortSignal }): Promise<SeatRedeemed | SeatRefusal | { ok: false; step: 'seat'; error: 'cancelled' }>;
+}
+
+/** The theme keys a Tygazen page takes beside the sheet's (UI GDD 15.1, 15.3). */
+export interface PageThemeKeys {
+  /** The page colour behind the column (served colors.page). */
+  page?: string;
+  /** An image behind everything, cover-fitted; a failed image falls back to `page`. */
+  pageImage?: string;
+  /** Laid over the image so text keeps its contrast; default 40% of `page`. */
+  pageScrim?: string;
+  /** The focus ring (default the accent), nudged to 3:1. */
+  focusRing?: string;
+  /** true: the card over the dimmed game (`dim`) instead of a full-screen page. */
+  dimOverGame?: boolean;
+}
+/** Which pad drives a screen: a Gamepad index, a Gamepad, its id; 'keyboard' for no pad; null for any pad. */
+export type TygaZenDevice = number | string | { index: number } | null;
+/**
+ * Keys and pads on a Tygazen screen (UI GDD 15.3): Tab / arrows / Enter / Space / Esc, and the pad of the player the
+ * screen is for (`device`: a Gamepad index, a Gamepad, its id, or 'keyboard' for none; omitted = any pad). Esc and a
+ * pad's East are BACK: `onBack`, where the screen's BACK is the game's.
+ */
+export interface KeyNavOptions {
+  device?: TygaZenDevice;
+  onBack?(): void;
+}
+export interface SeatShowOptions {
+  /** Player 1's personaKey. */
+  host: string;
+  /** 2, 3 or 4: the player the screens are for (named in the header). Default 2. */
+  seatIndex?: number;
+  device?: TygaZenDevice;
+  theme?: Record<string, unknown> & PageThemeKeys;
+  copy?: Record<string, unknown>;
+  /** Your own id for the same-screen session, kept on the seat and never sent. */
+  sessionId?: string | null;
+  returnUrl?: string;
+  gameKey?: string;
+  /** A host element; default one appended to document.body. The page still spans the whole window. */
+  el?: HTMLElement;
+  onDone?(result: SeatResult): void;
+}
+export type SeatResult =
+  | { ok: true; seatIndex: number; isGuest: false; seat: Seat; handle: string | null; personaKey?: string; avatarUrl?: string; returnCode: string | null }
+  | { ok: true; seatIndex: number; isGuest: true; seat: Seat; callsign: string; avatarUrl: string }
+  | { ok: false; cancelled: true; seatIndex: number };
+export interface SeatScreen {
+  readonly el: HTMLElement;
+  /** Resolves when PLAY or BACK (from the first screen) closes the page. */
+  readonly done: Promise<SeatResult>;
+  /** Close it now: done resolves { ok: false, cancelled: true }. */
+  close(): void;
 }
 
 /** Local record of who is signed in. Survives a reload; returns a guest rather than throwing when storage is blocked. */
@@ -856,7 +938,7 @@ export interface BoldTokens { title?: boolean; heading?: boolean; body?: boolean
 export interface PageTypeTokens { floors?: { phone?: number; tablet?: number; desktop?: number }; upperHeadings?: boolean; textShadow?: boolean | TextShadowToken; bold?: BoldTokens }
 export interface TypeTokenKeys { floorPhone?: number; floorTablet?: number; floorDesktop?: number; upperHeadings?: boolean; textShadow?: boolean | TextShadowToken;
   boldTitle?: boolean; boldHeading?: boolean; boldBody?: boolean; boldCaption?: boolean; boldButton?: boolean }
-export interface SafetyUiOptions extends SafetyOptions { theme?: Partial<SafetyTheme> & TypeTokenKeys & PageFonts; copy?: Record<string, unknown> }
+export interface SafetyUiOptions extends SafetyOptions { device?: TygaZenDevice; theme?: Partial<SafetyTheme> & TypeTokenKeys & PageFonts; copy?: Record<string, unknown> }
 export type SafetyBlockedResult = { ok: true; status?: number; success?: boolean; personaKey: string; blocked: string[] } | SafetyError;
 export interface GraphPageOptions extends GraphOptions { limit?: number; cursor?: string; made?: 'here'; favourites?: boolean; q?: string; sort?: 'personaKey' | 'favourite' | 'lastVisited' }
 export interface RoomsError { ok: false; error: 'rooms-not-configured' | 'transport' | 'http'; status?: number; detail?: string | null }
@@ -1059,6 +1141,10 @@ export declare const TygaZen: {
       onClaimed?(answer: Extract<ClaimStatus, { ok: true }>, by: 'poll' | 'code'): void;
       onBack?(): void;
       onOtherEmail?(): void;
+      /** The pad of the player the step is for (UI GDD 15.3). */
+      device?: TygaZenDevice;
+      /** false: the step opens without moving focus to its code field (default true, GDD 15.3 item 1). */
+      autofocus?: boolean;
       /** 409 handle_taken: back to the handle step with these words. */
       onHandleTaken?(message: string): void;
       /** The sheet's theme keys (Signup.DEFAULT_THEME / CROPSICLES_THEME), over the title's served theme. */
@@ -1077,6 +1163,30 @@ export declare const TygaZen: {
     /** The step's look: the report / block sheet's theme keys. */
     readonly DEFAULT_THEME: Readonly<SafetyTheme>;
     readonly CROPSICLES_THEME: Readonly<SafetyTheme>;
+  };
+
+  /**
+   * Seats: a second player on Player 1's screen (hub FEAT-2026-1217-0026). Player 1 stays signed in; a seat never touches
+   * Session, the renew secret or storage. Same names as com.tygazen's TygaZen.Seat.
+   */
+  Seat: {
+    /**
+     * Invite a Tygazen (an address or a handle) to the seat: the hub mails them a 6-digit code. `hostPersonaKey` is
+     * Player 1's; `sessionId` is your own id for the session, kept on the seat and never sent. An address with no
+     * Tygazen answers the same seat and nothing is mailed.
+     */
+    emailCode(handleOrEmail: string, hostPersonaKey: string, sessionId?: string | null, opts?: { returnUrl?: string; check?: HumanCheckAnswer }): Promise<Seat | SeatRefusal>;
+    /** A guest seat: local, no network. Its `avatarUrl` is the stock face (Avatar.placeholder) as a data: URI. A guest match earns nothing. */
+    guest(callsign: string): Seat;
+    readonly REASONS: Readonly<{ seatHostUnknown: 'seat_host_unknown'; seatSelf: 'seat_self'; wrongCode: 'wrong_code'; tooManyTries: 'too_many_tries'; codeExpired: 'code_expired' }>;
+    /**
+     * The seat screens (UI GDD 15.2): A choose (Tygazen or guest), B invite (handle or email, the human check), C the
+     * 6-digit code (13.1 states), D seated (avatar + handle, or a guest's callsign). A full-screen page (15.1) unless the
+     * theme sets dimOverGame; keyboard and pad driven (15.3), by `device` only when given.
+     */
+    show(opts: SeatShowOptions): SeatScreen;
+    readonly DEFAULT_THEME: Readonly<Record<string, unknown>>;
+    readonly CROPSICLES_THEME: Readonly<Record<string, unknown>>;
   };
 
   Avatar: {
@@ -1521,7 +1631,7 @@ export interface FoundersTheme {
   badgeFill: string; badgeRim: string; badgeInk: string;
   fontDisplay: string; fontBody: string; fontPixel: string; radius: string;
 }
-export interface FoundersWallOptions {
+export interface FoundersWallOptions extends KeyNavOptions {
   titleName?: string;
   /** What the title calls a founder (default 'Founder'). */
   noun?: string;
@@ -1540,7 +1650,7 @@ export interface FoundersWallOptions {
   onCard?: (card: HTMLElement, row: unknown) => void;
 }
 
-export interface WishlistViewOptions {
+export interface WishlistViewOptions extends KeyNavOptions {
   titleName?: string;
   /** What the title calls a wishlister (default 'Supporter'; Cropsicles: 'Harvester'). */
   noun?: string;

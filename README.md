@@ -111,6 +111,28 @@ await builder.claim({ handle, email, dateOfBirth, country, returnUrl });   // se
 //   { ok: false, step: 'claim', field: 'guest', reason, status: 400 }  -> ask your server for a fresh guest
 ```
 
+**Or adopt the guest once.** Hand the whole answer to `Session.adoptGuest` and every
+sign-up in this tab carries it without passing `guestToken` around. It is kept in memory only, never
+`localStorage`; `Session.guest` shows who (`{ personaKey, handle, expiresAt }`), never the token, and
+`isGuest` still means "no member signed in". An explicit `guestToken` still wins. A claim that goes
+through, or a sign-in, clears it.
+
+```js
+TygaZen.init({ gameCenterUrl, titleSlug,
+  // your server issues a fresh guest; asked before a claim whose token has under 60 s left,
+  // and once (one retry) when the hub answers field 'guest', reason 'expired'. Never on any other reason.
+  guestRefresh: () => fetch('/my/guest', { method: 'POST' }).then((r) => r.json()) });
+TygaZen.Session.adoptGuest(answerFromYourServer);   // TypeError, nothing changed, unless guest === true and signupToken
+const builder = await TygaZen.Signup.mount(el);     // claim / Signup.claim / openHub send it as guest
+// or TygaZen.setGuestRefresh(fn) after init. No hook, a hook that rejects or answers null, or a second
+// refusal: the claim answers the hub's own message, as before.
+```
+
+`Session.notYou()` is `signOut()` exactly (the session and renew secret cleared, the secret retired at
+the hub), then `Events` sends `'signedOut'`. `Account.openDelete()` opens `<gameCenterUrl>/account/delete`
+(the hub's own delete-my-account page) in a new tab with `noopener`, and answers the URL; in Node it
+opens nothing and answers the URL. It does not sign out. Where these go on screen is the game's call.
+
 A token is good for an hour, and every issuance hands out a fresh one. A guest who signs in to an
 existing account (`Signup.login`) keeps their guest key and the account keeps its own; `login`
 sends no token.

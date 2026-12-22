@@ -1,5 +1,38 @@
 # Changelog
 
+## Unreleased
+
+- THE ADOPTED GUEST, ITS REFRESH, "NOT YOU?" AND DELETE MY ACCOUNT (hub FEAT-2026-1209-0077, the same surface as
+  com.tygazen and Godot; methods only, no new UI). `Session.adoptGuest(answer)` keeps the hub's
+  POST /api/v1/players/guest answer (your server's) in memory only, never `localStorage`; a TypeError, and nothing
+  changed, for null, `guest !== true` or no `signupToken`. `Session.guest` is `{ personaKey, handle, expiresAt }` or
+  null, never the token; `isGuest` is unchanged. `Signup.mount`'s claim, `Signup.claim`, `client.claim` and
+  `Signup.openHub` send the adopted token as `guest` when no `guestToken` is passed (an explicit one still wins); a
+  claim that goes through, a claimed poll or code, and `Session.signIn` clear it. New init option `guestRefresh: () =>
+  Promise<answer>` and `TygaZen.setGuestRefresh(fn)`: a claim that sends the ADOPTED token asks it first when the
+  token has under 60 s left, and once more, with one retry, when the hub answers 400 `field: 'guest'`, `reason:
+  'expired'` (the hub checks the guest before the human check, so the answer goes again). Never on another reason,
+  never for an explicit `guestToken`, never a loop; no hook, a rejection, a null or a second refusal leave the hub's
+  message as the answer. `Session.notYou()`: `signOut()` exactly, then `Events` `'signedOut'` (signOut sends none).
+  `Account.openDelete()`: `<gameCenterUrl>/account/delete` in a new tab (`noopener`) in a browser, nothing opened in
+  Node, the URL answered either way; it does not sign out.
+
+## 0.41.1 (2026-12-22)
+
+- THE REVEAL FRAMED WHOLE (BUG-2026-1221-0055, as com.tygazen d96edeb BodyPreview.RevealPoints / Fit): the Reveal's
+  camera is fitted once over everything the Reveal draws and holds from its first frame to the last, and on into Done
+  where the wave carries on: the flat face, the cubes' flight at the turn each moment is seen at (they pop toward the
+  viewer), the idle body at every eighth of a turn, and the Wave clip sampled across its length (its raised arm) at
+  the turns the turntable carries it while it plays. The larger of the projected height and width fills 0.91 of the
+  frame (`STAGE.FILL`, the eye `STAGE.LIFT` 0.04 of the height above the centre) and the projected box is centred so
+  the margin is even; a new frame shape refits. The zoom onto the flat face and the pull back from it are gone
+  (`STAGE.FACE_FILL` and `STAGE.CAM_PULL_S` removed). The Body step's view is unchanged. The stage answers its
+  `camera`. Measured in Chrome on the real rig, every frame of the morph and the wave: the body 0.813 of an 816x520
+  tile at its least (1920x1080 and 1280x800), 0.766 of a 326x326 square tile on a phone in portrait (390x844); what is
+  drawn stays 0.043-0.046 of the tile inside its edges; the 0.41.0 camera measured -0.592 there (the body cut).
+  On the web the handle check runs inside `Signup.claim`, which the game's own page awaits, and the Body step draws no
+  explainer line, so com.tygazen's late-handle-check guard and Body line balancing have nothing to apply to here.
+
 ## 0.41.0 (2026-12-18)
 
 - THE PAD KEYBOARD ON THE SIGN-UP CODE STEP (BUG-2026-1218-0025, UI GDD 15.3 item 6, as com.tygazen and Godot): CHECK

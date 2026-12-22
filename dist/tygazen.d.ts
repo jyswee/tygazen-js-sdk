@@ -148,6 +148,13 @@ export interface TygaZenConfig {
   /** The game's OWN player token (guest or account JWT), sent as Authorization: Bearer on every *ProxyUrl call.
    *  A function is asked on every call, so a token that lands later or is refreshed is picked up. Never a game key. */
   playerToken?: string | (() => string | null | undefined) | null;
+  /**
+   * The game's way to a FRESH guest for {@link Session.adoptGuest}: your server calls POST /api/v1/players/guest
+   * again and the page resolves that answer. Asked only by a claim that sends the ADOPTED guest: before it when the
+   * token has under 60 s left, and once (one retry) when the hub answers `field: 'guest', reason: 'expired'`. Never on
+   * any other reason. Without it, or when it rejects or answers null, the hub's refusal is what the claim answers.
+   */
+  guestRefresh?: (() => Promise<GuestAnswer>) | null;
   /** Record clip footage from your canvas (after the player's yes, while a Tygazen is signed in). Default false. */
   clipsRecord?: boolean;
   /** The canvas the game draws to, or a CSS selector for it. */
@@ -206,7 +213,8 @@ export interface ClaimFields {
    * The guest this sign-up carries: the `signupToken` your SERVER got from
    * `POST /api/v1/players/guest` (signup key, never in a page). Sent as `guest` on the claim; the
    * member is then made with the guest's own personaKey. A bad, expired, spent or other-title
-   * token is refused with `field: 'guest'` and a `reason`, never ignored.
+   * token is refused with `field: 'guest'` and a `reason`, never ignored. Omitted: the guest
+   * {@link Session.adoptGuest} keeps, if any, refreshed through `guestRefresh` as that option says.
    */
   guestToken?: string;
 }
@@ -362,8 +370,9 @@ export interface WizardBuilder extends FaceBuilder {
   readonly customiser: { state: any; recipe(): any; select(tab: string): void; settled(): Promise<void> } | null;
   /** The morph once the Reveal has started, else null. */
   readonly reveal: { finished: Promise<void>; readonly done: boolean; readonly phase: string; readonly t: number; skip(): unknown } | null;
-  /** The 3D preview: null until a step needs it. */
-  readonly stage: { ready: boolean; failed: boolean; error: string; canvas: HTMLCanvasElement | null; body: any } | null;
+  /** The 3D preview: null until a step needs it. `camera` is its three.js camera (on the Reveal and Done, fitted over
+   *  everything the Reveal draws and held from its first frame). */
+  readonly stage: { ready: boolean; failed: boolean; error: string; canvas: HTMLCanvasElement | null; body: any; camera?: any } | null;
   /** Resolves when the step has drawn (on the Reveal, when the morph has finished). */
   settled(): Promise<unknown>;
   /** Stop the 3D preview and free its renderer. */
@@ -472,13 +481,52 @@ export interface SeatScreen {
   close(): void;
 }
 
+/**
+ * The hub's POST /api/v1/players/guest answer, as your SERVER got it (that call needs a signup key and never runs in a
+ * page). Hand it to {@link Session.adoptGuest} as it is.
+ */
+export interface GuestAnswer {
+  success?: boolean;
+  created?: boolean;
+  titleSlug?: string;
+  schemaVersion?: number;
+  personaKey: string;
+  handle: string;
+  /** Must be true: anything else is refused. */
+  guest: true;
+  verified?: boolean;
+  /** The one-hour token a sign-up carries as `guest`. Kept in memory, never shown again. */
+  signupToken: string;
+  signupTokenExpiresAt: string;
+}
+
+/** {@link Session.guest}: who the adopted guest is. Never the token. */
+export interface AdoptedGuest {
+  personaKey: string;
+  handle: string;
+  /** `signupTokenExpiresAt` from the answer, as given. */
+  expiresAt: string;
+}
+
 /** Local record of who is signed in. Survives a reload; returns a guest rather than throwing when storage is blocked. */
 export declare const Session: {
   readonly player: Player | null;
+  /** No member signed in on this device. Unchanged by an adopted guest. */
   readonly isGuest: boolean;
+  /** The adopted guest (memory only, this tab), or null. Never carries the token. */
+  readonly guest: AdoptedGuest | null;
+  /**
+   * Keep your server's POST /api/v1/players/guest answer for this tab, in memory only. `Signup.mount`'s claim,
+   * `Signup.claim` and `Signup.openHub` then send its token as `guest` whenever no `guestToken` is passed (an
+   * explicit one still wins). A claim that goes through, or a sign-in, clears it. Throws a TypeError, and changes
+   * nothing, when the answer is null, `guest` is not true, or there is no `signupToken`.
+   */
+  adoptGuest(answer: GuestAnswer): void;
   signIn(player: Player): void;
   /** Signs out here and retires the device renew secret at the hub (best effort). */
   signOut(): void;
+  /** "Not you?": exactly `signOut()`, then `Events` sends `'signedOut'` (which `signOut()` alone does not). */
+  notYou(): void;
   /** True when a device renew secret is kept, so renew() can re-link without an email. */
   readonly canRenew: boolean;
   /**
@@ -1054,11 +1102,22 @@ export declare const TygaZen: {
   init(config: TygaZenConfig): typeof TygaZen;
   /** Set or replace the game's own player token after init (e.g. once sign-in lands). Same as com.tygazen TygaZen.SetPlayerToken. */
   setPlayerToken(token: string | (() => string | null | undefined) | null): typeof TygaZen;
+  /** Set or replace the `guestRefresh` hook after init; null removes it. Throws a TypeError for anything else. */
+  setGuestRefresh(fn: (() => Promise<GuestAnswer>) | null): typeof TygaZen;
 
   Session: typeof Session;
 
+  /** The member's account, as the hub's own pages. */
+  Account: {
+    /**
+     * `<gameCenterUrl>/account/delete`, where the member asks the hub to delete their Tygazen. In a browser it opens in
+     * a new window or tab (noopener); in Node nothing opens. Answers the URL either way. Does not sign out.
+     */
+    openDelete(): string;
+  };
+
   Events: {
-    on(name: 'faceChanged' | 'signedIn' | string, fn: (arg?: unknown) => void): void;
+    on(name: 'faceChanged' | 'signedIn' | 'signedOut' | string, fn: (arg?: unknown) => void): void;
     emit(name: string, arg?: unknown): void;
   };
 
@@ -1073,7 +1132,7 @@ export declare const TygaZen: {
      * parameter it reads back (BUG-2026-1028-0042). Do not build a flow on it until
      * FEAT-2026-1026-0090 ships the one-time-code handoff.
      */
-    openHub(opts?: { returnTo?: string; /** The guest's signupToken, sent as `&guest=` (needs `titleSlug`). */ guestToken?: string }): void;
+    openHub(opts?: { returnTo?: string; /** The guest's signupToken, sent as `&guest=` (needs `titleSlug`). Default: the adopted guest's ({@link Session.adoptGuest}). */ guestToken?: string }): void;
     /** A fresh random config. */
     newConfig(): PixelConfig;
     claim(fields: ClaimFields): Promise<ClaimResult>;

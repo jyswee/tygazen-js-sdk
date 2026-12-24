@@ -1,1 +1,1 @@
-let registered=null;export function useEditor(_0x33849f){registered=_0x33849f;}export function registeredEditor(){return registered;}
+let registered=null;export function useEditor(_0x387f53){registered=_0x387f53;}export function registeredEditor(){return registered;}

@@ -1,6 +1,73 @@
 # Changelog
 
-## Unreleased
+## 0.42.0 (2026-12-24)
+
+- While the words wait, the real goal card, panel, hint, crumbs and recentre are hidden outright (visibility), not just their contents:
+  the skeleton alone stands for them, so no "0 harvesters", no See all and no second frame under its bars (seen on the sign-off
+  captures). The captures come from `TZ_CAPTURE=<dir> node --test --test-name-pattern=captures test/kbd-screens.test.mjs`.
+- LOADING SKELETONS (FEAT-2026-1224-0160, Cropsicles 24 Dec): no view is ever an empty box between the mount call and
+  its first answer.
+  - The wishlist writes its skeleton in `Wishlist.mount()` itself, before any read and before the view is built (it was
+    an empty shadow root for one task, which hid the page's own placeholder): faint rings round the middle, the goal
+    card's bars and the join panel's bars, in the title's look when one is known and the page's or the default one
+    otherwise. Each view keeps it over itself until the tree answer is drawn: rings on the map, rows in portrait.
+    `::part(skeleton)`, `role="status"` with `aria-busy`, copy key `loading`.
+  - The founders wall's count is a shimmering bar the count's height while the first read is out (it was a "…"); the
+    heading and the 12 skeleton cards were already drawn at mount. Copy key `loading`.
+  - Both shimmer, and hold still under reduced motion (the OS setting, or `reducedMotion` on the wishlist).
+  - Tests: kbd-screens (map and portrait with the tree read held; the wall with its read held).
+- THE FOUNDERS WALL AND THE WISHLIST, CROPSICLES' 23 DEC FINDINGS (as com.tygazen, where the web draws it).
+  - ONE GLASS LAYER (BUG-2026-1223-0932, 0933 its duplicate): in a title's served look a founder's card drew the served
+    field colour, a darker panel inside the framed glass. It now draws no fill (`.card`, its face ring and the skeleton);
+    the panel's glass runs edge to edge and the card keeps its cardLine hairline. Legibility wins: where the card's
+    texts would not read at 4.5:1 on the panel without it (a red page), the least-raised card stays (BUG-2026-1218-0004).
+    A page that sets its own `card`, and the default look, are unchanged. Show more keeps its fill.
+  - A FAILED READ KEEPS THE LAST WALL (BUG-2026-1223-0935; UI GDD 6.2 offline: the last copy): a failed wall read drew
+    "--" and an empty panel. The first page of the last answer this page read for the title (in memory, per game
+    center, title and test mode; never localStorage) now opens `Founders.mount` at once while it is read again, and a
+    read that fails keeps the wall drawn with the reason and Retry over it (`.msg.stale`). With no wall read yet the
+    count and its label are hidden (never "--", Q9) and the reason and Retry show as before. `reload()` with a wall
+    drawn keeps it until the answer.
+  - A FACE WAITS AS THE HANDLE'S INITIAL (BUG-2026-1223-0935): `.ava` is now a ring holding the handle's first letter
+    (`.ini`, the pixel face, dim) with the picture over it once it loads; a founder with no picture, or one that fails
+    to load, keeps the letter. It was an empty ring.
+  - 16 FROM A PHONE'S EDGES (BUG-2026-1223-0934, UI GDD 4): the wall's side padding on a narrow element is 1rem (was
+    .6rem, 9.6 px).
+  - THE MILESTONE BAR FILLS TOWARD THE NEXT MILESTONE (BUG-2026-1223-0936): it filled toward the last one (68 of 25,000
+    on prod: 0.27%, an empty bar under "Next: ... at 1,000"); now toward the one its line names (6.8%), full once every
+    milestone is reached; the map and the portrait (`goalFill` in wishlist/ui.js). The served goal copy is the hub's.
+  - Nothing to port for BUG-2026-1223-1042 (the wall is inline: Esc and a pad's East already call `opts.onBack`),
+    -0931 (the web's wishlist and wall pills never drew a gleam) or -0930 (the web draws no CLOSE pill; the map's
+    node card closes with ×).
+  - test: kbd-screens + 1 (a failed read keeps the last wall with Retry, Retry reads it again; with none, no "--" and the
+    count hidden; faces as initials), founders + 1 (goalFill: 68 of the next 1,000, the old fill as the control, full).
+
+- THE REVEAL'S WORDS ARE com.tygazen's (UI GDD 7d.2 / 7d.3, WizardScreen.BuildReveal / BuildDone). The Reveal draws no
+  title; one caption line, `@handle` and "This is you, in 3D.", leads the actions' row under the body with Skip at its
+  end (`.tz-reveal.tz-actions` > `p.tz-reveal-caption` (`span.tz-handle`, `span.tz-reveal-title`) + `button.tz-skip`).
+  The explainer left the Reveal for Done in 3D, under the body and the handle line (`p.tz-handle-line`,
+  `p.tz-hint.tz-done-explainer`): "Your face, now in 3D. It goes with you to every Tygazen game. Change your look any
+  time from the lobby." The handle is the signed-in player's (Session.player, handed in by Signup.mount), else the one
+  `claimed({ handle })` names or the builder's claim sent, else "you". New mount option `brand` (default 'Tygazen',
+  Unity `TygaZenTheme.Brand`). Not on the web (the page's own): Done's member link, board row, Copy link and Play;
+  the 2D Done is unchanged. With the explainer gone the phone in portrait's Reveal card share is 0.716 (was 0.606), so
+  its card gate at 0.63 is no longer a TODO; card share at 1920x1080, 1280x800 and 844x390 0.767, 820x1180 0.756 (the
+  card is the test page's). test/voxel-reveal-frame checks the words at every size (no title, the caption on Skip's
+  row and one line, the explainer on Done only); signup-wizard checks Done's words in Node.
+
+- THE REVEAL'S BODY HOLDS 0.70 OF THE CARD IN A SQUARE TILE (as com.tygazen 8ce4bbd BodyPreview.CubeFill). In a
+  square tile (a tablet in portrait, a phone in portrait) the Reveal's fit was bound by the WIDTH of the cubes' flight
+  (they pop toward the viewer as the body turns), so the body got less of the height: 0.692 of the card at 820x1180.
+  `STAGE.CUBE_FILL` 0.94: the Reveal's points keep the cubes apart from the body (the idle turns, the wave, the flat
+  face) and the fit's limit is max(body w, body h, cubes h, cubes w x FILL / CUBE_FILL); the first estimate, the
+  centring and the box stay the union's, and the camera still holds from the first frame (no face zoom).
+  `fitView(pts, fov, aspect, fill, lift, cubes, cubeFill)` takes the cubes apart (without them, unchanged). Least body
+  share of the card / of the tile, every frame at 1/60 s: 820x1180 0.714 / 0.791 (was 0.692 / 0.766), 390x844 0.606 /
+  0.790 (was 0.588 / 0.766), 1920x1080, 1280x800 and 844x390 0.707 / 0.817 (was 0.703 / 0.813). Least margin inside
+  the tile 0.028 in the square tiles (was 0.043; gate 0.02), 0.044 in the wide ones. test/voxel-reveal-frame measures
+  the share of the CARD's inner height (Unity BodyShare) beside the tile's, gates both, and runs at 820x1180 and
+  844x390 too (the phone in portrait's card share, 0.606 with the explainer still on the Reveal, passes once the
+  Reveal's words are com.tygazen's, above).
 
 - THE ADOPTED GUEST, ITS REFRESH, "NOT YOU?" AND DELETE MY ACCOUNT (hub FEAT-2026-1209-0077, the same surface as
   com.tygazen and Godot; methods only, no new UI). `Session.adoptGuest(answer)` keeps the hub's

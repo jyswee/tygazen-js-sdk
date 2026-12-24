@@ -252,7 +252,7 @@ export declare function forgetBakedBodies(contentHash?: string): void;
 /** Unity's WizardStep names, as the web wizard walks them. */
 export declare const STEPS: Readonly<{ Customise: 'Customise'; Body: 'Body'; Handle: 'Handle'; Reveal: 'Reveal'; Done: 'Done' }>;
 /** The 3D preview's framing and turntable, Unity's BodyPreview (= the Godot wizard's _body_view). */
-export declare const STAGE: Readonly<{ FOV: 30; EYE: readonly [0, 0.95, 4.2]; AT: readonly [0, 0.8, 0]; SPIN_DEG_S: 18; DRAG_DEG_PX: 0.6; REST_S: 2; FILL: 0.91; LIFT: 0.04 }>;
+export declare const STAGE: Readonly<{ FOV: 30; EYE: readonly [0, 0.95, 4.2]; AT: readonly [0, 0.8, 0]; SPIN_DEG_S: 18; DRAG_DEG_PX: 0.6; REST_S: 2; FILL: 0.91; LIFT: 0.04; CUBE_FILL: 0.94 }>;
 /** The 3D steps as a pure state machine (Unity's WizardController verbs), no DOM. */
 export declare function bodyStepsController(opts?: { bodyKind?: BodyKindId; body?: BodyPicks }): {
   readonly step: WizardStep; readonly steps: WizardStep[]; readonly bodyKind: BodyKindId; readonly is3D: boolean;

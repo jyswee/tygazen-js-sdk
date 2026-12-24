@@ -322,6 +322,8 @@ export interface MountOptions extends KeyNavOptions {
    * `reduced_motion`). Default: the page's `prefers-reduced-motion`.
    */
   reducedMotion?: boolean;
+  /** The brand Done in 3D names ("It goes with you to every <brand> game."; Unity `TygaZenTheme.Brand`). Default 'Tygazen'. */
+  brand?: string;
   /** The 2D|3D chip to open on (Unity `BodyKind`). Default: the look kept on this device, else 'face2d'. */
   bodyKind?: BodyKindId;
   /** The voxel picks to open on (Unity `BodyPicks`), over the kept ones. */
@@ -358,8 +360,12 @@ export interface WizardBuilder extends FaceBuilder {
   customiseNext(): void;
   /** Next on Body: Handle. */
   bodyNext(): void;
-  /** The link was opened: the Reveal for a new 3D Tygazen, else Done. `viaCode`: a code sign-in, no Reveal. */
-  claimed(opts?: { viaCode?: boolean }): void;
+  /**
+   * The link was opened: the Reveal for a new 3D Tygazen, else Done. `viaCode`: a code sign-in, no Reveal. `handle`:
+   * the handle the Reveal's caption and Done say when no player is signed in on this page (else the one the builder's
+   * claim sent, else "you").
+   */
+  claimed(opts?: { viaCode?: boolean; handle?: string }): void;
   /** End the Reveal now (the body shows, idling) and go to Done. */
   skipReveal(): void;
   /** Unity's Back: Handle -> Body (3D) or Customise, Body -> Customise; on the Reveal it skips. */

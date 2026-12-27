@@ -242,7 +242,7 @@ export type ClaimResult =
   | { ok: true; sentTo?: string;
       /** The token for `Signup.status()` / `Signup.waitForClaim()`. Needs game center 1.0.385. */
       poll?: string;
-      /** Pass to `Signup.resend(email, { resendPass })`: the send got through, so the resend is not asked the human check again. */
+      /** Pass to `Signup.resend(usernameOrEmail, { resendPass })`: the send got through, so the resend is not asked the human check again. */
       resendPass?: string }
   | { ok: false; step: 'handle' | 'claim'; error?: string; status?: number; field?: string; reason?: string; retryIn?: number;
       /** The next question, when the refusal was about the human check. */
@@ -396,10 +396,11 @@ export declare class GameCenterClient {
   humanCheck(): Promise<Envelope<{ ok?: boolean; mode?: string; required?: boolean; check?: HumanCheck | null }>>;
   board(): Promise<Envelope>;
   claim(fields: ClaimFields): Promise<Envelope<{ ok?: boolean; sentTo?: string; message?: string; field?: string }>>;
-  resend(email: string, opts?: { check?: HumanCheckAnswer; /** From claim() or login(): the send got through, so the resend is not asked the question again (that inbox, 30 min, 3 resends). */ resendPass?: string }): Promise<Envelope>;
+  /** POST /auth/join/resend. `usernameOrEmail`: what the claim or the log in was sent with; a username is resolved to the member's email by the hub, as login() does. */
+  resend(usernameOrEmail: string, opts?: { check?: HumanCheckAnswer; /** From claim() or login(): the send got through, so the resend is not asked the question again (that inbox, 30 min, 3 resends). */ resendPass?: string }): Promise<Envelope>;
   /** POST /auth/join/login : a returning member's sign-in link, carrying the way back. */
-  /** `emailOrHandle`: an address, or a Tygazen handle (a leading @ allowed); game center 1.0.452+ resolves a handle to the member's email and answers only a masked one. */
-  login(emailOrHandle: string, opts?: { returnUrl?: string; check?: HumanCheckAnswer; /** A same-screen seat invitation: Player 1's personaKey (see TygaZen.Seat). */ seat?: { host: string } }): Promise<Envelope<{ ok?: boolean; sentTo?: string; message?: string; field?: string; reason?: string }>>;
+  /** `usernameOrEmail`: an address, or a Tygazen username (their handle; a leading @ allowed); game center 1.0.452+ resolves a username to the member's email and answers only a masked one. */
+  login(usernameOrEmail: string, opts?: { returnUrl?: string; check?: HumanCheckAnswer; /** A same-screen seat invitation: Player 1's personaKey (see TygaZen.Seat). */ seat?: { host: string } }): Promise<Envelope<{ ok?: boolean; sentTo?: string; message?: string; field?: string; reason?: string }>>;
   /** GET /auth/join/status?poll= . Takes the poll TOKEN; anything else is refused locally as `poll_required`. */
   claimStatus(poll: string): Promise<Envelope<{ ok?: boolean; status?: 'pending' | 'claimed' | 'expired'; player?: { personaKey: string; handle: string }; code?: string; codeTtlMs?: number; reason?: string }>>;
   /** POST /auth/join/code : sign in with the 6-digit code from the email, on the device holding `poll` (UI GDD 13.3). Spaces and a dash in `code` are dropped; a poll that is not the token or a code that is not 6 digits is refused locally (`poll_required` / `code_format`). `signal` aborts it (`error: 'cancelled'`). */
@@ -533,6 +534,15 @@ export declare const Session: {
   signOut(): void;
   /** "Not you?": exactly `signOut()`, then `Events` sends `'signedOut'` (which `signOut()` alone does not). */
   notYou(): void;
+  /**
+   * Keep the device renew secret YOUR SERVER got from POST /api/v1/players/exchange `{ code, renew: true }`. For a
+   * player who came back on the browser redirect (`?tz_code=`): no claimed poll hands this device a secret there,
+   * so without this the next session means a new email. Pass the exchange answer, or just its `renewSecret` and
+   * `renewExpiresAt`. Returns true when kept; false, and nothing changed, when the answer carries no secret (the
+   * game center sends none for a same-screen seat's code, or for a code that already came with a secret). A
+   * different secret kept before is retired at the game center. Throws a TypeError when the argument is not an object.
+   */
+  adoptRenew(answer: { renewSecret?: string | null; renewExpiresAt?: string | null; [key: string]: unknown }): boolean;
   /** True when a device renew secret is kept, so renew() can re-link without an email. */
   readonly canRenew: boolean;
   /**
@@ -1120,6 +1130,12 @@ export declare const TygaZen: {
      * a new window or tab (noopener); in Node nothing opens. Answers the URL either way. Does not sign out.
      */
     openDelete(): string;
+    /**
+     * `<gameCenterUrl>/account/profile`, the "Edit on Tygazen" link: signed in on the hub the member lands on the
+     * profile editor; signed out, the hub's sign-in link lands there. Opened and answered as `openDelete()`.
+     * Needs game center 1.0.549 or later.
+     */
+    openProfile(): string;
   };
 
   Events: {
@@ -1149,16 +1165,25 @@ export declare const TygaZen: {
     humanCheck(): Promise<HumanCheckRead>;
     /**
      * The raw envelope, as before. A refused human check is `status` 400 or 429 with
-     * `data.field === 'check'`, and `data.check` holds the next question.
+     * `data.field === 'check'`, and `data.check` holds the next question. The first argument is what the claim or the
+     * log in was sent with: an email, or a username (the hub resolves it to the member's email, as `login()` does).
      */
-    resend(email: string, opts?: { check?: HumanCheckAnswer; /** From claim() or login(): the send got through, so the resend is not asked the question again (that inbox, 30 min, 3 resends). */ resendPass?: string }): Promise<Envelope>;
+    resend(usernameOrEmail: string, opts?: { check?: HumanCheckAnswer; /** From claim() or login(): the send got through, so the resend is not asked the question again (that inbox, 30 min, 3 resends). */ resendPass?: string }): Promise<
+      | { ok: true; sentTo?: string; poll?: string; resendPass?: string; status?: number; /** The raw answer, as before 0.43.0. */ data: any }
+      | { ok: false; step: 'resend'; error?: string; field?: string; reason?: string; status?: number;
+          /** Seconds until another link may be asked for; present on a 429. */
+          retryIn?: number;
+          /** The next question, on a refused human check. */
+          check?: HumanCheck;
+          /** The raw answer, as before 0.43.0. */
+          data: any }>;
     /**
      * "Already a Tygazen? Log in" inside a title: one email, your https returnUrl, and
      * the hub mails a sign-in link that lands the member on it with `?tz_code=`. Unknown
      * emails answer exactly like known ones (anti-enumeration). Replaces openHub({ returnTo }).
      */
-    /** An email or a Tygazen handle (a leading @ allowed); the link goes to the member's email, never echoed in full. */
-    login(emailOrHandle: string, opts?: { returnUrl?: string; check?: HumanCheckAnswer }): Promise<
+    /** A username (the member's Tygazen handle; a leading @ allowed) or an email; the link goes to the member's email, never echoed in full. */
+    login(usernameOrEmail: string, opts?: { returnUrl?: string; check?: HumanCheckAnswer }): Promise<
       | { ok: true; sentTo?: string; poll?: string; /** Pass to resend(): no second human check. */ resendPass?: string }
       | { ok: false; step: 'login'; error?: string; field?: string; reason?: string; status?: number;
           /** Seconds until another link may be asked for; present on a 429. */
@@ -1592,6 +1617,10 @@ export declare const TygaZen: {
     setHandle(personaKey: string, handle: string, opts?: ProfileOptions): Promise<ProfileResult>;
     /** PUT /<personaKey>/profile/face. A pixel face is sent as the hub's { seed, parts, colors } only. */
     setFace(personaKey: string, face: ProfileFace, opts?: ProfileOptions): Promise<ProfileResult>;
+    /** PUT /<personaKey>/profile/cover { id }: wear a cover of THIS game's catalogue; null clears the pick (UI GDD 17). */
+    setCover(personaKey: string, id: string | null, opts?: ProfileOptions): Promise<ProfileResult>;
+    /** The member's cover in THIS game, from the profile read: null when no pick and no default (the game draws its own). */
+    cover(personaKey: string, opts?: ProfileOptions): Promise<{ ok: true; status: number; cover: TitleCover | null } | { ok: false; error: string; status?: number; code?: string | null }>;
     /** The builder's pixel config as the hub's face: known parts and colours only, no probabilities. */
     pixelFace(config: PixelConfig): { seed: string; parts: Record<string, string | null>; colors: Record<string, string>; patch?: Array<[number, number, string]> };
     readonly ERRORS: readonly ProfileErrorCode[];
@@ -1639,6 +1668,20 @@ export declare const TygaZen: {
     readonly guestActive: boolean;
     /** This browser's guest id (`g_` + 32 hex), kept in localStorage, in memory when storage is blocked. */
     readonly guestId: string;
+  };
+
+  /** COVER ART (UI GDD 17, hub FEAT-2026-1227-0088): the banner a Tygazen wears on this game's profile card. */
+  Covers: {
+    /** The game's catalogue (Title.config covers); covers [] when the game set none. */
+    list(opts?: { gameKey?: string }): Promise<{ ok: boolean; covers: TitleCover[]; default?: string; error?: string }>;
+    /** The image for a cover drawn widthPx wide: 768 under 400, 1344 under 900, else 2688 (the nearest the cover has). */
+    urlFor(cover: TitleCover, widthPx?: number): string | null;
+    /** The COVER strip beside the face: tap to pick, saved at once, the ring back on a failed save. */
+    /** The game profile card (GDD 17.1): the 6:1 banner, the face over its bottom-left edge, the pencil on the member's own card. */
+    mountCard(el: HTMLElement, opts?: { personaKey?: string; profile?: { handle?: string; avatarUrl?: string }; line?: string; own?: boolean; gameKey?: string; theme?: object; copy?: Record<string, string>; onChange?(cover: TitleCover | null): void }): { el: HTMLElement; reload(): Promise<void>; destroy(): void; readonly cover: TitleCover | null };
+    /** The EDIT COVER sheet (GDD 17.2): a large preview, the game's grid, tap to preview, SAVE writes the pick, Cancel restores. */
+    openEditor(opts?: { personaKey?: string; profile?: { handle?: string; avatarUrl?: string }; line?: string; current?: TitleCover | null; gameKey?: string; theme?: object; copy?: Record<string, string>; host?: HTMLElement; onChange?(cover: TitleCover | null): void; onClose?(): void }): { el: HTMLElement; close(): void; save(): Promise<void> };
+    mountPicker(el: HTMLElement, opts?: { personaKey?: string; gameKey?: string; theme?: object; copy?: Record<string, string>; onChange?(cover: TitleCover | null): void }): { el: HTMLElement; reload(): Promise<void>; destroy(): void; readonly current: string | null };
   };
 
   Clips: {
@@ -1734,4 +1777,14 @@ export interface WishlistViewOptions extends KeyNavOptions {
   /** false: a title with no milestones. Hides only the milestone bar and its reward line ("Next: ..." / "All milestones
    * unlocked!"); the supporters count and the supporters row stay. Default true. */
   milestones?: boolean;
+}
+
+/** A cover of a title's catalogue (hub PUT /api/v1/title/covers): 6:1 images at 768 / 1344 / 2688 wide. */
+export interface TitleCover {
+  id: string;
+  tag?: string | null;
+  urls: { '768'?: string; '1344'?: string; '2688'?: string };
+  /** On the profile read only: */
+  titleSlug?: string;
+  isDefault?: boolean;
 }

@@ -131,7 +131,10 @@ const builder = await TygaZen.Signup.mount(el);     // claim / Signup.claim / op
 `Session.notYou()` is `signOut()` exactly (the session and renew secret cleared, the secret retired at
 the hub), then `Events` sends `'signedOut'`. `Account.openDelete()` opens `<gameCenterUrl>/account/delete`
 (the hub's own delete-my-account page) in a new tab with `noopener`, and answers the URL; in Node it
-opens nothing and answers the URL. It does not sign out. Where these go on screen is the game's call.
+opens nothing and answers the URL. It does not sign out. `Account.openProfile()` does the same for
+`<gameCenterUrl>/account/profile`, the "Edit on Tygazen" link: the member lands on the hub's profile editor,
+signed in through a link first when they were signed out (game center 1.0.549 or later). Where these go on
+screen is the game's call.
 
 A token is good for an hour, and every issuance hands out a fresh one. A guest who signs in to an
 existing account (`Signup.login`) keeps their guest key and the account keeps its own; `login`
@@ -483,20 +486,37 @@ const r = await TygaZen.client.checkHandle('mango');
 r.ok               // did the call reach us and parse?
 r.data.available   // is the handle free?        <- the answer you wanted
 
-const s = await TygaZen.Signup.resend(email);
+const s = await TygaZen.Signup.resend(usernameOrEmail);   // what the claim or log in was sent with
 // Returning member inside your title ("Already a Tygazen? Log in"): one email, the hub mails
 // a sign-in link that lands them back on your https returnUrl with ?tz_code= (hub 1.0.312+).
-const l = await TygaZen.Signup.login(email, { returnUrl: 'https://your-title.example/auth/return' });
-s.ok               // true on success
-s.data.ok          // also true on success
-                   // a 30s cooldown is HTTP 429: s.ok === false, s.data.retryIn === 30
+const l = await TygaZen.Signup.login(usernameOrEmail, { returnUrl: 'https://your-title.example/auth/return' });
+s.ok               // true on success; s.sentTo is the masked inbox
+                   // a 30s cooldown is HTTP 429: s.ok === false, s.status === 429, s.retryIn === 30
+                   // a refused human check: s.field === 'check', s.check is the next question
+                   // (0.43.0: the same shapes as login and claim; s.data still holds the raw answer)
 ```
+
+**Stay signed in after the `?tz_code=` return (0.43.0, game center 1.0.549+).** A waited sign-in (below) hands this
+device a renew secret, so `Session.renew()` re-links a later session with no email. The redirect has no such moment, so
+your SERVER asks for one when it redeems the code, and your page keeps it:
+
+```js
+// YOUR SERVER: POST /api/v1/players/exchange with your title key, body { code, renew: true }
+//   -> { success, personaKey, handle, ..., renewSecret, renewExpiresAt }   (Cache-Control: no-store)
+// Send renewSecret and renewExpiresAt to your page in your own response body. Never in a URL, never in a log.
+TygaZen.Session.adoptRenew(answerFromYourServer);   // true when kept; false when the answer carries no secret
+TygaZen.Session.canRenew;                           // true: Session.renew() now works on this device
+```
+
+The game center sends no secret for a same-screen seat's code, or for a code that already came with one (a waited
+sign-in, a `Session.renew()`); `adoptRenew` then answers false and changes nothing. Ask only when the code arrived on
+your `returnUrl`.
 
 **No page to come back to.** A client that cannot take a redirect (a desktop build, a kiosk,
 a TV) passes no `returnUrl` and waits instead (game center 1.0.385+):
 
 ```js
-const r = await TygaZen.Signup.login(email);          // or Signup.claim({...})
+const r = await TygaZen.Signup.login(usernameOrEmail);   // or Signup.claim({...})
 const done = await TygaZen.Signup.waitForClaim(r.poll, { timeoutMs: 15 * 60 * 1000, signal });
 if (done.ok && done.status === 'claimed') {
   // done.player = { personaKey, handle }; done.code is ONE use: send it to your server, which
@@ -505,7 +525,7 @@ if (done.ok && done.status === 'claimed') {
 // done.status === 'expired': the link ran out. { ok:false, error:'timeout'|'aborted' }: you stopped waiting.
 ```
 
-`r.poll` is a token for this one sign-in, never the email; `Signup.resend(email)` keeps it.
+`r.poll` is a token for this one sign-in, never the email; `Signup.resend(usernameOrEmail)` keeps it.
 `Signup.status(poll)` is a single read. A claimed poll answers three times, so keep the first.
 
 **CHECK YOUR EMAIL with a typed code (0.37.0, UI GDD 13).** The mail carries the link AND a 6-digit code, so a device
@@ -516,7 +536,7 @@ email". The poll runs beside the field; the link opened anywhere or the code typ
 the other is stopped. `onClaimed` is called once, with the same answer either way:
 
 ```js
-const r = await TygaZen.Signup.claim({ ... });           // or Signup.login(email)
+const r = await TygaZen.Signup.claim({ ... });           // or Signup.login(usernameOrEmail)
 const step = TygaZen.Signup.mountInbox(el, {
   ...r, email,                                            // poll, sentTo, resendPass from the answer; the address typed
   onClaimed: (done, by) => { /* done.player, done.code (for your server, as with waitForClaim); by: 'poll' | 'code' */ },
@@ -548,8 +568,8 @@ if (!r.ok && r.field === 'check') {
 ```
 
 One question is good for one send, right or wrong, so never reuse a token: show `r.check`
-from the refusal, or read a new one. `login(email, { returnUrl, check })` and
-`resend(email, { check })` take the same answer. `c.required` says whether the hub refuses
+from the refusal, or read a new one. `login(usernameOrEmail, { returnUrl, check })` and
+`resend(usernameOrEmail, { check })` take the same answer. `c.required` says whether the hub refuses
 a send with no answer; while it is false, an answer you do send is still checked.
 
 **Why this bites.** A cooldown and a real failure both surface as `ok: false`, so code

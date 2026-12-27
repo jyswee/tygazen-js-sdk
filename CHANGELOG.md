@@ -1,7 +1,45 @@
 # Changelog
 
+## 0.43.0 (2026-12-27)
+
+- The wizard's row of two on CHECK YOUR EMAIL (`Signup.mountInbox`): BACK is as wide as its words (44 at least) and the
+  main pill takes the rest of the row; when the two cannot share a line the main pill has the full width and BACK sits
+  centred over it. It was two equal halves. The same ruling as Godot v0.36.1 and com.tygazen 0.37.0 (REROLL on the roll
+  step, Chessingo via unity2godot, 26 Dec; FEAT-2026-1226-0104). The seat screens keep their rows.
+- No pill draws a gleam under a gloss theme on CHECK YOUR EMAIL or the report / block sheet (the glass law of 5 Dec), as
+  Unity 0.36.1 did: the white bar across the top of the main and secondary pills is gone; the face, the stroke and the
+  label's drop stay (BUG-2026-1225-0700).
+- CHECK YOUR EMAIL (`Signup.mountInbox`, and the seat's code step that draws it): "Send it again" and "Use another email" are
+  quiet pills in the seat check's chip look (field colour, 2 px stroke, fully round, 44 tall, as wide as the words) in one
+  centred row that wraps. They were underlined words, and every action in a game's UI is a button or a chip (reported by
+  Chessingo, 25 Dec; BUG-2026-1225-0534). BACK and SIGN IN keep their widths.
+- `Signup.resend()` answers in the same shapes as `Signup.login()` and `Signup.claim()`: `{ ok: true, sentTo }`, or a
+  refusal with `step: 'resend'`, `error` (the game center's own sentence when it sent one), `status`, `field`,
+  `reason`, `retryIn` and the next `check` at the top. It used to hand back the raw answer, so a page read a refusal
+  inside `r.data` for resend and at the top for the other two (reported by Blow Your Mine, 25 Dec). `r.data` and
+  `r.status` are still there, so a page that reads them keeps working. One difference: a 200 whose body says
+  `ok: false` now answers `ok: false`, as login does (BUG-2026-1225-0320).
+- `Account.openProfile()`: `<gameCenterUrl>/account/profile`, the "Edit on Tygazen" link, opened and answered exactly as
+  `Account.openDelete()` (new tab with `noopener` in a browser; the URL alone in Node). Signed in on the hub the member
+  lands on the profile editor; signed out, the hub asks for their email or handle and the sign-in link lands there
+  (it used to land on the feed). Needs game center 1.0.549 or later (BUG-2026-1225-0145).
+- `Session.adoptRenew(answer)`: keeps the device renew secret your server got from
+  `POST /api/v1/players/exchange { code, renew: true }`, so a player who came back on the browser redirect
+  (`?tz_code=`) can `Session.renew()` next session with no email. Until now only a waited sign-in (a claimed poll) left
+  a secret on the device. True when kept; false, nothing changed, when the answer carries none (the game center sends
+  none for a seat's code or a code that already came with a secret); a different secret kept before is retired at the
+  game center. Needs game center 1.0.549 or later (BUG-2026-1225-0146).
+- Types and docs only: `Signup.login()` and `Signup.resend()` name their first argument `usernameOrEmail`. Both always
+  took a username (the member's handle, a leading `@` allowed) or an email; `resend` was typed and documented as an
+  email alone (BUG-2026-1224-1234). No behaviour change; the wire field is still `email`.
+
 ## 0.42.0 (2026-12-24)
 
+- SIGN IN WITH A USERNAME, where to read about it: nothing changed in this package for it at 0.42.0. `Signup.login()`
+  has taken a username (the member's handle, a leading `@` allowed) or an email in the same argument since 0.29.0;
+  see that entry. What 0.42.0's release note announced is the wording: Tygazen's own log-in screens (Unity, Godot and
+  the game center's pages) now label the field "Username or email", and a page with its own log-in form should drop
+  any email-only check and say the same (note added 25 Dec after Blow Your Mine looked for it here).
 - While the words wait, the real goal card, panel, hint, crumbs and recentre are hidden outright (visibility), not just their contents:
   the skeleton alone stands for them, so no "0 harvesters", no See all and no second frame under its bars (seen on the sign-off
   captures). The captures come from `TZ_CAPTURE=<dir> node --test --test-name-pattern=captures test/kbd-screens.test.mjs`.

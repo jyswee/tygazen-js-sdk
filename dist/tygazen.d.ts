@@ -1139,7 +1139,11 @@ export declare const TygaZen: {
   };
 
   Events: {
-    on(name: 'faceChanged' | 'signedIn' | 'signedOut' | string, fn: (arg?: unknown) => void): void;
+    /**
+     * 'signInPage' ({ shown, screen }): the SDK's sign-in step (CHECK YOUR EMAIL, Signup.mountInbox) is up or gone; a game
+     * hides its own top-right corner buttons while `shown` (FEAT-2026-1228-0028).
+     */
+    on(name: 'faceChanged' | 'signedIn' | 'signedOut' | 'signInPage' | string, fn: (arg?: unknown) => void): void;
     emit(name: string, arg?: unknown): void;
   };
 
@@ -1237,6 +1241,12 @@ export declare const TygaZen: {
       autofocus?: boolean;
       /** 409 handle_taken: back to the handle step with these words. */
       onHandleTaken?(message: string): void;
+      /**
+       * The step is up ({ shown: true }) or gone ({ shown: false }), told once each way, so the game hides its own
+       * top-right corner buttons while it is drawn (FEAT-2026-1228-0028). The same answer goes out as
+       * `Events.on('signInPage', fn)`.
+       */
+      onSignInPage?(state: { shown: boolean; screen: 'inbox' }): void;
       /** The sheet's theme keys (Signup.DEFAULT_THEME / CROPSICLES_THEME), over the title's served theme. */
       theme?: Partial<SafetyTheme> & TypeTokenKeys & PageFonts;
       /** Override any line of the step (not the code field's lines, which are fixed: CODE_LINES). */

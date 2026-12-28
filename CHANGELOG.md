@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.44.0 (2026-12-28)
+
+The JUICE list (unity-demo-game, 28 Dec, measured on devices on Cropsicles 1.0.0), rules Joe signed off. No new look: the
+SDK-drawn pages are brought up to them.
+
+- Text floors on every SDK-drawn page (FEAT-2026-1228-0027): 14 phone, 18 tablet, 20 desktop (UI GDD Q1 / section 3).
+  The Founders wall and the Wishlist (map and portrait) now take their type tier from the WINDOW, as the sign-in step and
+  the report sheet already did (UI GDD 15.1 item 3; `pageTier`: phone when the short side is under 600, tablet to 1024
+  wide, desktop above). A wall or field in a 560-wide box on a 1080p desktop drew its body at the phone's 14; it is 20.
+  A title's served `type.floors` may raise a floor, never lower it: a floor under 14 / 18 / 20 is read as the default, so a
+  long handle, the count and the wishlist's pills stop at the fleet floor (they could shrink to the title's 12).
+- Every pill's label is whole and takes at most 62% of its plate's width (FEAT-2026-1228-0027): a plate whose words take
+  more grows to words / 0.62; one that cannot grow (it already has its row's width) wraps its words at spaces inside the
+  middle 62%. The font never shrinks. No pill draws an ellipsis any more (CHECK YOUR EMAIL, the report / block sheet).
+  On the Founders wall (Show more, Retry, Join the wishlist), CHECK YOUR EMAIL (BACK, SIGN IN, Send it again, Use another
+  email), the report sheet and blocked list, the EDIT COVER sheet and the Wishlist's DOM pills. BACK on CHECK YOUR EMAIL
+  is still sized from its words (FEAT-2026-1226-0104), now words / 0.62.
+- The Founders wall on a phone sits on glass (FEAT-2026-1228-0026): the header (kicker, title, sub), the count with its
+  label and the call to action each sit on a glass sub-card in the panel's own glass (the panel colour and line, the page
+  blurred behind it), and a title's image background is dimmed (a scrim of the page colour) and blurred behind them.
+  Each line reads at 4.5:1 (the title 3:1) against the sub-card laid over the page; a sub-card whose ink could not reach
+  it is drawn more opaque. Tablet and desktop draw as before; a title's served look (colors.page, colors.card, the one
+  glass layer) is kept.
+- CHECK YOUR EMAIL (`Signup.mountInbox`) keeps its frame inside the safe area where the element meets the screen's edge
+  (FEAT-2026-1228-0028): the notch and the home bar on a phone held upright (`env(safe-area-inset-*)`, under
+  `viewport-fit=cover`), as the wishlist does. Checked at 1125x2436 (375x812 @3x, insets 44 / 34) and 720x1600 (360x800
+  @2x). It also tells the game when it is up and when it is gone, so the game hides its own top-right corner buttons:
+  `opts.onSignInPage({ shown, screen: 'inbox' })` and `TygaZen.Events.on('signInPage', fn)`. The seat screens are full
+  pages over the game already.
+- Tests: juice-pages 20/20 (11/20 on 0.43.1: the floors at 375x812, 820x1180 and 1920x1080 on the Founders wall, the
+  Wishlist, CHECK YOUR EMAIL, the report sheet, the blocked list, the seat screens and the EDIT COVER sheet; the window's
+  tier in a narrow box and a served floor of 12; the 62% plates; the Founders phone glass and contrast in the default
+  look, Cryst-9 and a red page; the safe rect at both phone sizes; the signInPage hook).
+
 ## 0.43.0 (2026-12-27)
 
 - The wizard's row of two on CHECK YOUR EMAIL (`Signup.mountInbox`): BACK is as wide as its words (44 at least) and the

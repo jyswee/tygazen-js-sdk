@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.45.1 (2026-12-29)
+
+- The pixel editor loads again on a page with no bundler that imports `dist/avatar/pixel-editor.js` directly (chessingo's pattern): since 0.34 it failed at load with "./pixel-options.cjs does not provide an export named default" (BUG-2026-1229-0021, thanks sudokurogue). The classic `<script src=".../pixel-options.cjs">` before it is now optional; the server must send `.cjs` with a JavaScript content type, or the browser refuses the module and names the file.
+
 ## 0.45.0 (2026-12-29)
 
 - `Signup.resend()` trims and lowercases its input as `Signup.login()` does, so `'@MixedCase '` resolves the same on a resend (blowyourmine, 29 Dec).

@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.45.0 (2026-12-29)
+
+- `Signup.resend()` trims and lowercases its input as `Signup.login()` does, so `'@MixedCase '` resolves the same on a resend (blowyourmine, 29 Dec).
+- Split browser files for a page with no bundler (FEAT-2026-1229-0001, blowyourmine 28 Dec): `dist/tygazen-core.browser.js`
+  (window.TygaZen, the whole surface, and the same ES exports as the one file), then any of
+  `dist/tygazen-signup.browser.js` (`Seat.show`, `Signup.mountInbox`), `dist/tygazen-face.browser.js` (the face builder
+  `Signup.mount` draws) and `dist/tygazen-wishlist.browser.js` (`Wishlist.mount`, `Founders.mount` / `badge` /
+  `badgeSvg`), each a `<script type="module">` after the core, from the same release. npm subpaths `./browser/core`,
+  `./browser/signup`, `./browser/face`, `./browser/wishlist`. The split follows the bundle's metafile: those five UI
+  modules are what a page can go without; sign-up's calls (claim, login, renew), the faces and DiceBear, and the page kit
+  they share (nav, page, theme, safety/ui) stay in the core because the core uses them. The core is about 66% of the one
+  file, signup 17%, face 2%, wishlist 16% (raw and gzipped alike). A call into a part that is not loaded throws, or
+  rejects, an Error with `code: 'TYGAZEN_PART_NOT_LOADED'` and `file`, naming the file to add; a part before the core,
+  or on a core from another release, throws naming the core. A part reads the core's own modules (one session, one
+  editor slot) and evaluates on first use. `dist/tygazen.browser.js` is unchanged (the build gives it the same bytes from
+  the same dist/). The build refuses if a part carries a core module, two parts share one, or the four files together
+  lack a module of the one file. `npm run verify`: the four files by script tag in Chrome (order, the core alone with the
+  one file's surface key for key, the error naming the file for each part, a part before the core, a part on another
+  release's core), and every browser check of the one file run again on core + signup + face + wishlist.
+
 ## 0.44.0 (2026-12-28)
 
 The JUICE list (unity-demo-game, 28 Dec, measured on devices on Cropsicles 1.0.0), rules Joe signed off. No new look: the
@@ -33,6 +53,13 @@ SDK-drawn pages are brought up to them.
   Wishlist, CHECK YOUR EMAIL, the report sheet, the blocked list, the seat screens and the EDIT COVER sheet; the window's
   tier in a narrow box and a served floor of 12; the 62% plates; the Founders phone glass and contrast in the default
   look, Cryst-9 and a red page; the safe rect at both phone sizes; the signInPage hook).
+
+## 0.43.1 (2026-12-27)
+
+- The cover sheet as Chessingo asked: each group takes its own column count and never leaves a lone tile when a smaller count avoids it (4 covers at three across lay out 2x2; theme `coverColumns` / option `columns`, 1-4).
+- Cancel and SAVE are one width and one height (theme `buttonHeight`, at least 44); a disabled SAVE keeps readable words (the fill fades; theme `disabledInk`); theme `secondaryStyle: 'outline'` for Cancel.
+- The sheet opens at the worn cover's group, with a fold fade at the list's foot.
+- The 3D Reveal: a Reveal still running after 6 s turns its one button into the primary Continue (BUG-2026-1227-0102).
 
 ## 0.43.0 (2026-12-27)
 

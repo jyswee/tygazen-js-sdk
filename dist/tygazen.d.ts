@@ -23,6 +23,20 @@
  *
  * Progress is declared below and dist/progress/ ships. scripts/verify-pack.cjs imports
  * the tarball, so this file and the artifact can no longer disagree quietly.
+ *
+ * ONE SURFACE, ONE FILE OR FOUR (FEAT-2026-1229-0001). These declarations describe `TygaZen` however a page loads it.
+ * With no bundler, `dist/tygazen.browser.js` is the whole SDK in one file (unchanged). The same SDK also ships split,
+ * as module script tags in this order, all from the same release:
+ *
+ *   <script type="module" src=".../dist/tygazen-core.browser.js"></script>      required, first: window.TygaZen
+ *   <script type="module" src=".../dist/tygazen-signup.browser.js"></script>    Seat.show, Signup.mountInbox
+ *   <script type="module" src=".../dist/tygazen-face.browser.js"></script>      the face builder (Signup.mount)
+ *   <script type="module" src=".../dist/tygazen-wishlist.browser.js"></script>  Wishlist.mount, Founders.mount / badge / badgeSvg
+ *
+ * Any parts, in any order after the core. The core declares and exposes every namespace below; a call into a part that
+ * is not loaded throws (an async call rejects) an Error with code 'TYGAZEN_PART_NOT_LOADED', `file` set, and a message
+ * naming the file to add. npm subpaths: '@tygaria/tygazen/browser/core', '/browser/signup', '/browser/face',
+ * '/browser/wishlist'.
  */
 
 /**

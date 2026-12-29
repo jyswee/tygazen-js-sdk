@@ -376,7 +376,7 @@ GLB, sha256-checked against `contentHash` and fetched once per page (a Draco GLB
 is `{ ok, body, from: 'net' | 'cache' | 'live', error? }`, where `error` says why the baked body
 was not used.
 
-## Installing it — two routes, and the no-bundler one is a single file
+## Installing it — two routes, and the no-bundler one is a single file (or four)
 
 **With a bundler** (npm, esbuild, vite, webpack, rollup) — from npm, as of 0.3.0:
 
@@ -434,6 +434,41 @@ inside it, no import map and no peer install:
   TygaZen.init({ gameCenterUrl: 'https://tygazen.com', titleSlug: 'your-title' });
 </script>
 ```
+
+**Or only the parts a page uses** (FEAT-2026-1229-0001). The same SDK also ships as four files: a core, and three
+parts that each join it. Load them as module script tags, the core first, then any parts, all from the same release:
+
+```html
+<!-- the core: window.TygaZen (and the same exports as tygazen.browser.js). Required, and first. -->
+<script type="module" src="https://cdn.jsdelivr.net/npm/@tygaria/tygazen@VERSION/dist/tygazen-core.browser.js"></script>
+<!-- then only the parts this page uses, in any order after the core: -->
+<script type="module" src="https://cdn.jsdelivr.net/npm/@tygaria/tygazen@VERSION/dist/tygazen-signup.browser.js"></script>   <!-- seat screens, CHECK YOUR EMAIL -->
+<script type="module" src="https://cdn.jsdelivr.net/npm/@tygaria/tygazen@VERSION/dist/tygazen-face.browser.js"></script>     <!-- the face builder -->
+<script type="module" src="https://cdn.jsdelivr.net/npm/@tygaria/tygazen@VERSION/dist/tygazen-wishlist.browser.js"></script> <!-- Wishlist field, Founders wall -->
+<script type="module">
+  const TygaZen = window.TygaZen;   // or: import { TygaZen } from '.../tygazen-core.browser.js'
+  TygaZen.init({ gameCenterUrl: 'https://tygazen.com', titleSlug: 'your-title' });
+</script>
+```
+
+| File | Carries | Size (gzipped), measured on this release's source |
+| --- | --- | --- |
+| `tygazen.browser.js` | everything, one file (unchanged) | about 2.0 MB (730 KB) |
+| `tygazen-core.browser.js` | every namespace and call: init, Session, sign-up's calls (claim, login, resend, status, openHub), faces (`Avatar`, DiceBear inside), Progress, Title, Players, Safety and its sheets, Profile and the cover sheet, Clips, News, Care, Rooms, Graph, Presence, Reviews | about 1.36 MB (486 KB), 66% of the one file |
+| `tygazen-signup.browser.js` | `Seat.show` (the seat screens) and `Signup.mountInbox` (CHECK YOUR EMAIL) | about 350 KB (135 KB), 17% |
+| `tygazen-face.browser.js` | the face builder that `Signup.mount` draws | about 38 KB (14 KB), 2% |
+| `tygazen-wishlist.browser.js` | `Wishlist.mount` (the field and the portrait) and `Founders.mount` / `badge` / `badgeSvg` | about 334 KB (121 KB), 16% |
+
+Each build obfuscates afresh, so exact bytes move by a few percent from one release to the next; the shares hold.
+
+The core has the whole surface: `TygaZen.Seat`, `TygaZen.Wishlist` and the rest are always there. A call into a part
+that is not on the page throws (or rejects, for an async call) an Error with `code: 'TYGAZEN_PART_NOT_LOADED'` and
+`file` set, whose message names the file to add, e.g. `Signup.mount` without `tygazen-face.browser.js`. A part loaded
+before the core, or with a core from another release, throws at once naming the core. Module scripts run in document
+order, so the tags above are enough; a part is evaluated on its first call, as the one file's namespaces are. Do not mix
+the one file with the split files on one page: `tygazen.browser.js` already carries every part. With npm the same files
+are `@tygaria/tygazen/browser/core`, `/browser/signup`, `/browser/face` and `/browser/wishlist`. The 3D body is still
+`tygazen-voxel.browser.js`, on its own.
 
 > **Use 0.3.1 or later. "One file" was not true before it**, and the `@v0.2.0` jsDelivr
 > URL this README used to print is a git tag from before the package was on npm.

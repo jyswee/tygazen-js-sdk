@@ -1231,6 +1231,32 @@ export declare const TygaZen: {
             | 'two_factor_required' | 'age_confirmation_required' | 'account_suspended' | 'handle_taken' | string;
           /** On wrong_code. */ triesLeft?: number; /** Seconds, on rate_limited. */ retryIn?: number }>;
     /**
+     * The sign-up first page as SDK UI (UI GDD 19.12 / 19.13), the web twin of com.tygazen's first wizard page: a light
+     * glass card sized to its content, the Tygazen wallpaper with the player in the game's shell, one heading (the game's
+     * copy.signup.heading, which must contain Tygazen), the strapline, four face picks, REROLL + THAT'S ME, and the
+     * Not now / Log in chips. Full-screen page (15.1); the game owns what is behind it.
+     */
+    mountFirstPage(el: HTMLElement, opts?: {
+      theme?: Record<string, unknown> & { crowd?: { count?: number; dim?: number }; dimOverGame?: boolean;
+        builder?: { frames?: Partial<Record<'avatarFrame' | 'panelFrame', { url: string; border?: number[]; window?: number[] }>> } };
+      copy?: { heading?: string; sub?: string; hint?: string };
+      /** Wallpaper faces (pixel recipes); default the cached set, else the bundled 24. */
+      faces?: PixelConfig[];
+      /** A deterministic deal (captures and tests). */
+      seed?: string;
+      pixel?: PixelConfig;
+      /** The game's frame behind the page, to measure under the glass (same origin or CORS); unread = black and white. */
+      backdrop?: HTMLImageElement | HTMLCanvasElement | HTMLVideoElement;
+      reducedMotion?: boolean;
+      onThatsMe?(a: { pixel: PixelConfig }): void;
+      onNotNow?(): void;
+      onLogIn?(): void;
+      onChange?(a: { pixel: PixelConfig }): void;
+      gameKey?: string;
+    }): { el: HTMLElement; readonly pixel: PixelConfig; readonly index: number; reroll(): PixelConfig; pick(i: number): PixelConfig;
+      readonly glass: { alpha: number; tint: string; blur: number; ink: string; heading: string; muted: string; line: string; changed: Record<string, [string, string]> };
+      readonly ready: Promise<unknown>; destroy(): void };
+    /**
      * CHECK YOUR EMAIL as SDK UI (UI GDD 13.1), the web twin of com.tygazen's wizard Inbox step: the masked address, the
      * 6-box code field (shown only with a poll token; none = the link-only step), BACK / SIGN IN, "Send it again" with its
      * 30 s wait and "Use another email". The poll runs beside the field; whichever of the link (anywhere) and the code
@@ -1717,15 +1743,17 @@ export declare const TygaZen: {
     /** Your own window: `start` is negative for "began this many seconds ago"; `duration` in seconds. */
     clipMoment(eventName: string, start: number, duration: number, meta?: Record<string, unknown>): void;
     flush(): Promise<{ status: ClipFlushStatus }>;
-    /** The player's answer for this game: 'unknown' until asked. Nothing is recorded before 'yes'. */
+    /** The signed-in member's answer for this game: 'unknown' until they are asked, and always for a guest. Kept per member
+     * (personaKey): one member's yes is never another's. Nothing is recorded before 'yes'. */
     readonly consent: 'unknown' | 'yes' | 'no';
     /** True once the player said yes (and has not turned it off). */
     readonly recordingAllowed: boolean;
-    /** Ask once with the GameKlipz card. Answered already: resolves at once; a guest: false. */
+    /** Ask the signed-in member once with the GameKlipz card (once per member). Answered already: resolves at once; a guest: false. */
     askConsent(): Promise<boolean>;
     /** True while footage is being kept. Always false until the browser recorder ships. */
     readonly recording: boolean;
-    /** The player's answer (e.g. your settings switch): kept, and reported to the game center. Same call as com.tygazen TygaZen.Clips.SetRecording. */
+    /** The signed-in member's answer (e.g. your settings switch): kept for that member, and reported to the game center for them.
+     * With no member signed in nothing is kept (guests are never recorded). Same call as com.tygazen TygaZen.Clips.SetRecording. */
     setRecording(on: boolean): typeof TygaZen;
   };
 

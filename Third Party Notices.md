@@ -84,3 +84,16 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Chakra Petch SemiBold (font)
+
+The candy button's label face (UI GDD 5, Cropsicles' in-game recipe), bundled as `fonts/ChakraPetch-SemiBold.ttf` and, base64,
+in `dist/title/fonts/chakra-petch-semibold.js`. Copyright 2018 The Chakra Petch Project Authors
+(https://github.com/m4rc1e/Chakra-Petch.git). Licensed under the SIL Open Font License, Version 1.1; the full text is in
+`fonts/OFL-ChakraPetch.txt`.
+
+## Luckiest Guy (font)
+
+The animated heading's default face (FEAT-2026-1229-0112, Cropsicles' page-title recipe), bundled as
+`fonts/LuckiestGuy-Regular.ttf` and, base64, in `dist/title/fonts/luckiest-guy.js`. Licensed under the Apache License,
+Version 2.0; the full text is in `fonts/LICENSE-LuckiestGuy.txt`.

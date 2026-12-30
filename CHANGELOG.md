@@ -1,5 +1,72 @@
 # Changelog
 
+## 0.46.0 (2026-12-30)
+
+The Tygazen 0.40.0 UI, signed off 30 Dec: the sign-up first page, light glass panels, candy 3D buttons with bundled fonts,
+animated headings, the Founders numeral and frame art, and the red default look. Clips belong to the signed-in member.
+
+- Clip events carry the signed-in member's personaKey in `meta` on every `track` and `clipMoment` (a copy; the game's
+  object is never changed). A game-supplied `meta.personaKey` that differs is replaced with the member's and warned once.
+  A guest gets none.
+- Recording consent is kept per member (`tygazen.clips.recording.<personaKey>`): each member is asked once and reported
+  for themselves; switching member restores that member's answer. A guest is never asked and never recorded. The old
+  single browser-wide answer is dropped on first read and the member is asked again (never carried over as a yes).
+- The web consent report now sends the member's personaKey (it sent a field the web session never had). Signing in or
+  out applies the new member's answer to the recorder at once.
+- The default first page is Unity's default: the red page (#E30F2E, com.tygazen TygaZenTheme.Background) when neither the
+  page nor the title sets one, and the bare face as the hero when the title has no ring art (no ring, no window). The pixel
+  slot (counts, kickers, card numbers, the wishlist position) defaults to the bundled heading face, and a game's pixel face
+  falls back to it, never to the system monospace ('Press Start 2P' was never bundled). The portrait wishlist's count says 0
+  when the tree answer has no totals, as the map does, never an empty box. EDIT COVER on a short window keeps one whole row:
+  the preview gives way first (toward a quarter of the room, never under 180 wide or so narrow its lines wrap), then a
+  one-column tile is capped so a whole 6:1 tile (at least 44 tall) fits, the fold fade off; Cancel and SAVE stay on the sheet.
+- The 0.40 port against the signed-off Unity frames (UI GDD 19.15, Joe's review of 29 Dec): the first page's wallpaper faces
+  are OPAQUE (no depth fade, which let the white glass wash them pastel): each pixel 15% toward the glass colour as drawn (the
+  tint over the backdrop's measured mean), then darkened by `crowd.dim` (x 0.75 at 0.25), read on the face's own pixel grid
+  (each cell its centre colour, a flat background cut out, drawn one texel a cell with no smoothing; com.tygazen
+  CrowdLayout.ArtGrid / Crisp / CutBackground). The first page's heading is the DISPLAY heading: Cropsicles' page-title size by
+  tier (42.5 / 52.5 / 65 px), at most two lines (three on a phone held upright), breaking only between words, never under the
+  Title size; landscape centres the work column against the hero. The Founders count is the numeral in the heading face (it
+  was a word in an unbundled monospace face); its kicker chip keeps one line (the tier floor, then into the header's padding,
+  then closer letters). A candy pill keeps a DARK served label (com.tygazen CandyPill.Dress: white and its outline only for a
+  light ink), so the default look's white secondary reads #121212 and no longer looks chrome.
+- The candy 3D button on every pill and chip of every SDK screen (UI GDD 5, FEAT-2026-1229-0097; Joe 29 Dec: "3d glossy
+  buttons NOT flat ones too! ACROSS THE BOARD!"), in CROPSICLES' IN-GAME RECIPE (GameView.cs CandyButton at abe167a, the
+  ruling of 29 Dec, with com.tygazen 0.40.0): every part a fraction of the button's height, colours mixed from the base in
+  sRGB. Face the top 88% (base + 12% white to base + 18% black, a full pill), block edge the bottom 12% (base 55% to black,
+  inside the box: no layout moves), a #2B2242 sticker rim outside (7% of H, at most 3.5), a hard black drop at 0.22, an
+  OPAQUE lighter reflection pill from 8% to 48% of the face inset 18% (base + 55% to + 12% white; no white-alpha gleam, no
+  shine line). White label in Chakra Petch SemiBold (bundled with its OFL text; a title's `type.button` replaces it) with an
+  8-way outline in base + 60% black; the label shrinks to the tier floor before a plate grows (the game's 62% rule). No
+  hover; pressed: the face drops into the block edge and the game's 0.18 s expanding ring; disabled: the muted look. Screens:
+  CHECK YOUR EMAIL, the seat screens, the report / block sheet and blocked list, EDIT COVER (and the pencil), the Founders
+  wall, the Wishlist (map and portrait). `shape.gloss` now defaults to true; `gloss: false` keeps the flat pills as before.
+  The block confirm is the candy in the sheet's surface colour with the readable red, never a filled red.
+- The animated heading on every page title and main section heading (FEAT-2026-1229-0112; Joe 29 Dec): first page, CHECK
+  YOUR EMAIL and the link step, the seat screens, the report steps and blocked list, EDIT COVER, the Founders title, the
+  Wishlist title and node card. Cropsicles' page-title recipe as live text: Luckiest Guy (bundled, Apache 2.0; a title's
+  `type.heading` replaces it), a #F4FF6B / #7FE23A 55% / #2FAE4A fill over a #0D3B2A edge (8 px at 150 pt) and a hard
+  #0A1F5C drop (12 px at 150 pt); each letter pops (0.065 s stagger, 0.26 s, ease-out cubic x (1 + 0.22 sin pi u)) once on
+  open and again only on a new text; one line, scaled down to fit; still under reduced motion.
+- The Founders wall and the Wishlist panels are LIGHT glass (Joe 29 Dec), as the sign-up first page: blur 10 px under a white
+  tint by the same rule, and every line on them measured on it (body 4.5:1, headings and large lines 3:1). A theme with
+  `lightGlass: false` keeps the dark panels.
+- `Signup.mountFirstPage(el, opts)`: the sign-up first page (UI GDD 19.12 R5 / 19.13 WP, Joe's picks of 29 Dec), the twin of
+  com.tygazen's first wizard page. A light glass card (backdrop-filter blur 10 px under a white tint) sized to its
+  content; the Tygazen wallpaper packed edge to edge by join-stage's tiers, cut at the card's real border and at a faint
+  1-pt divider, two second-tier faces straddling it, tinted 15% toward the glass, crowd.dim 0.25; the player in the game's
+  shell (builder.frames.avatarFrame, its window filled with the card colour) at the middle step; one heading (the game's
+  copy.signup.heading, which must contain Tygazen), the strapline, one row of four whole face picks, REROLL + THAT'S ME,
+  and the Not now / Log in chips. The faces POP in once from the hero outward over 900 ms (0 -> 1.02 -> 1 in 180 ms) and
+  are then still; reduced motion draws them at once and opens with a fade. Light glass rule (glass.js): the tint rises
+  from 0.50 in 0.04 steps until the theme's dark ink reads 7:1 over it on the darkest backdrop (measured from
+  `opts.backdrop`, the page colour when the SDK draws the page, else black); every label then reads over the darkest and lightest
+  (body 4.5:1; headings and other large text 3:1, WCAG large = 24 px or 18.66 px bold), light text flipping to the theme's
+  dark ink and a heading or muted colour darkened only as far as that needs. In the signup browser part.
+- The game profile card (Covers.mountCard / the EDIT COVER preview) in LinkedIn's measured relations (GDD 17.1): the face
+  56% over the banner, a ring in the card colour with a soft drop (0 4px 12px rgba(0,0,0,.3)), no gap between the
+  handle and the game's line (line heights 1.15 / 1.3), padding 16 phone / 24 desktop; the banner stays 6:1.
+
 ## 0.45.1 (2026-12-29)
 
 - The pixel editor loads again on a page with no bundler that imports `dist/avatar/pixel-editor.js` directly (chessingo's pattern): since 0.34 it failed at load with "./pixel-options.cjs does not provide an export named default" (BUG-2026-1229-0021, thanks sudokurogue). The classic `<script src=".../pixel-options.cjs">` before it is now optional; the server must send `.cjs` with a JavaScript content type, or the browser refuses the module and names the file.

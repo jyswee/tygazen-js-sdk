@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.46.1 (2026-12-30)
+
+Lists that load themselves, a wishlist that never shows 0 when it could not be read, and the web side of com.tygazen's
+0.40.0 screen fixes.
+
+- Founders: the next founders load by themselves as the player nears the end of the wall (FEAT-2026-1230-0043): a slim
+  loading line while they come, a Retry row if a batch fails, an end line once every founder is shown, one card per
+  founder, and the wall keeps its place as cards are added. `Founders.mount(el, { autoLoad })` (default true);
+  `autoLoad: false` keeps the Show more button as before.
+- Wishlist people lists (a node's supporters, See all's list) load their next batch the same way from the game center's
+  paging (`paging { limit, nextCursor, hasMore }`; `Wishlist.mount(el, { autoLoad })`, default true; `false` draws a Show
+  more button). `Wishlist.tree(node, { cursor, limit })` reads a batch (`limit` at most 200). A game center that does not
+  page yet serves the whole list, as before.
+- A failed wishlist read never draws "0 supporters" (FEAT-2026-1230-0046): the last tree read on this page is shown again
+  with a note that it may be out of date and a Retry button; with nothing kept, the count and goal step aside for the
+  reason (could not be read, or offline) and Retry. The new lines are in the served copy and the options.
+- First page: with a game's frame art the glass stays inside the frame, and the card never runs past its room; when it
+  cannot fit, its content scrolls inside the card (BUG-2026-1230-0346).
+- MAKE IT YOURS: a grid squeezed below one row keeps one whole row of tiles (BUG-2026-1230-0349).
+- The wishlist card's close mark and the breadcrumb separator are drawn as vectors, never as glyphs a game's font may
+  lack (BUG-2026-1230-0348).
+- No SDK text is cut with "...": the pad keyboard's echo of what is typed wraps, whole (BUG-2026-1230-0408).
+- Checked, no change needed on the web: the founders wall's light glass always carries its fill and blur under the text
+  (BUG-2026-1230-0345), the web draws only the browser's own scroll bar (BUG-2026-1230-0347), and on a short screen on
+  its side the wishlist goal card keeps its words whole and clear of the sign-up card (BUG-2026-1230-0435; now tested at
+  844x390, 667x375, 560x390, 740x360 and with a notch).
+
 ## 0.46.0 (2026-12-30)
 
 The Tygazen 0.40.0 UI, signed off 30 Dec: the sign-up first page, light glass panels, candy 3D buttons with bundled fonts,

@@ -1526,7 +1526,9 @@ export declare const TygaZen: {
     mount(el: HTMLElement, opts?: WishlistViewOptions): { el: HTMLElement; reload(): Promise<void>; destroy(): void; readonly nodes: Array<{ key: string; name: string; kind: string; depth: number; x: number; y: number }> };
     readonly DEFAULT_THEME: Readonly<Record<string, unknown>>;
     count(): Promise<{ ok: boolean; error?: string; httpStatus?: number; count?: number; confirmed?: number; goal?: number | null; milestones?: unknown[]; next?: unknown; [k: string]: unknown }>;
-    tree(node?: string, opts?: { viewer?: string }): Promise<{ ok: boolean; error?: string; httpStatus?: number; [k: string]: unknown }>;
+    /** The answer's paging { limit, nextCursor, hasMore } pages the node's supporters (newest first): opts.cursor (paging.nextCursor)
+     * reads the next batch, opts.limit its size (hub default 60, at most 200). No paging in the answer (an older hub): the whole list. */
+    tree(node?: string, opts?: { viewer?: string; cursor?: string; limit?: number }): Promise<{ ok: boolean; error?: string; httpStatus?: number; [k: string]: unknown }>;
     me(id: string): Promise<{ ok: boolean; error?: string; httpStatus?: number; [k: string]: unknown }>;
   };
 
@@ -1750,7 +1752,8 @@ export declare const TygaZen: {
     readonly recordingAllowed: boolean;
     /** Ask the signed-in member once with the GameKlipz card (once per member). Answered already: resolves at once; a guest: false. */
     askConsent(): Promise<boolean>;
-    /** True while footage is being kept. Always false until the browser recorder ships. */
+    /** True while the browser recorder keeps footage: clipsRecord + clipsCanvas in init, the signed-in member's yes, and a browser
+     * that can record the canvas. False for a guest, before the yes, after a no, and when the game did not turn the recorder on. */
     readonly recording: boolean;
     /** The signed-in member's answer (e.g. your settings switch): kept for that member, and reported to the game center for them.
      * With no member signed in nothing is kept (guests are never recorded). Same call as com.tygazen TygaZen.Clips.SetRecording. */
@@ -1796,8 +1799,13 @@ export interface FoundersWallOptions extends KeyNavOptions {
   /** What the title calls a founder (default 'Founder'). */
   noun?: string;
   theme?: Partial<FoundersTheme> & TypeTokenKeys & PageFonts;
-  /** Override any line: kicker, title, sub, one, many, recruiter, since, more, retry, offline, unreadable, empty, cta, ctaNote, closed. */
-  copy?: Partial<Record<'kicker' | 'title' | 'sub' | 'one' | 'many' | 'recruiter' | 'since' | 'more' | 'retry' | 'offline' | 'unreadable' | 'empty' | 'cta' | 'ctaNote' | 'closed', string>>;
+  /** Override any line: kicker, title, sub, one, many, recruiter, since, more, retry, offline, unreadable, empty, cta, ctaNote, closed,
+   * and the self-loading list's rows: loadingMore ('Loading more'), moreFailed ('More could not be loaded.'), end ("That's everyone so far."). */
+  copy?: Partial<Record<'kicker' | 'title' | 'sub' | 'one' | 'many' | 'recruiter' | 'since' | 'more' | 'retry' | 'offline' | 'unreadable' | 'empty' | 'cta' | 'ctaNote' | 'closed' | 'loadingMore' | 'moreFailed' | 'end', string>>;
+  /** Default true (FEAT-2026-1230-0043): the next founders are read when the window is within 1.5 screens of the last card; a
+   * slim loading row while the read is out, a Retry row when it fails, an end line under the last founder, no pager plate.
+   * Keyboard users keep a Show more button in the Tab order, out of sight until it has focus. false: the Show more pill. */
+  autoLoad?: boolean;
   /** The call to action's link; omitted = no call to action. It closes at opts.launchedAt if given, else Title.config foundersCloseAt (else launchedAt), checked at mount. */
   wishlistUrl?: string;
   limit?: number;
@@ -1829,6 +1837,13 @@ export interface WishlistViewOptions extends KeyNavOptions {
   /** false: a title with no milestones. Hides only the milestone bar and its reward line ("Next: ..." / "All milestones
    * unlocked!"); the supporters count and the supporters row stay. Default true. */
   milestones?: boolean;
+  /** Default true (FEAT-2026-1230-0043): a people list (a node's supporters, See all's whole list) reads its next batch when it
+   * is scrolled within 1.5 of its heights of the end, while the tree read's paging.hasMore is true (no paging, an older hub: the end); a slim loading row, a Retry
+   * row, an end line, no pager plate (keyboard users keep a Show more button, out of sight until focused). false: a served
+   * cursor draws a Show more pill. Copy: peopleLoading, peopleFailed, peopleEnd, peopleShowMore. A failed tree read
+   * (FEAT-2026-1230-0046) never draws a count of 0: the last answered count and tree stay with a stale note (copy stale) and
+   * Retry; with none, the count steps aside for the reason (unreadable, or offline) and Retry (copy retry). */
+  autoLoad?: boolean;
 }
 
 /** A cover of a title's catalogue (hub PUT /api/v1/title/covers): 6:1 images at 768 / 1344 / 2688 wide. */

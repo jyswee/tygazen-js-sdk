@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.46.2 (2026-12-31)
+
+Board rows carry the member's face, and the wishlist and founders as data for a game's own UI.
+
+- Your own UI: wishlist and founders as data. README's new section lists every data call a game that draws its own UI
+  uses in place of `Wishlist.mount` / `Founders.mount`: `Wishlist.count` (count, goal, milestones, next), `tree` pages
+  (`{ viewer, cursor, limit }`), `me`, `signup` and `signupMember`; `Founders.of`, `isFounder`, `standing`, `wall` pages,
+  `lookup` (up to 200), `setWallVisible`, and the badge art (`badge`, `badgeSvg`) for your own rows; an example, and the
+  copy rule (the hub's count, goal and milestones shown as served, and the founder badge on every founder). No call
+  changed: com.tygazen 0.40.2 adds the same wishlist calls to its `TygaZen.Wishlist` facade, so both SDKs now carry the
+  same data surface. A test (`data-surface.test.mjs`) holds the names and the served numbers.
+- The face builder keeps keyboard focus on a pick (BUG-2026-1231-0096, basketballduo on 0.46.1). Every pick redraws
+  the option strip (`.tz-strip`) and the colour swatches (`.tz-swatches`), and a tab redraws the tab row; the focused
+  node was replaced by a new one and focus fell to `<body>`, so after Enter on "Hair option 1" ArrowRight went nowhere.
+  A redraw now hands focus to the replacement of whatever held it (the same place in the same grid: the picked option,
+  swatch or tab, including an option drawn in a later batch of the strip), and when a pick removes the swatches under the
+  focus (Bald) the picked option takes it. UI GDD 15.3. A test in `kbd-screens.test.mjs` (headless Chrome, real keys)
+  picks with Enter and Space and asserts the picked control keeps focus and ArrowRight moves on. com.tygazen 0.40.2 was
+  checked: not affected (it already puts focus back on the picked cell or swatch); a test now holds it there too.
+- Light glass (BUG-2026-1231-0493, reported on com.tygazen): checked here, not affected. The web glass is a live
+  `backdrop-filter: blur()`, never a picture of the game; `measureBackdrop` reads a backdrop source only to choose the
+  tint's alpha and the text colours, and draws nothing. com.tygazen 0.40.2 adds the `glassGrab` theme switch; the web
+  SDK has no grab to switch off.
+- Every board row carries `avatarUrl`, the member's hub face on the CDN, or null for a key with no member
+  (FEAT-2026-1231-0043; game center 1.0.599 and later, absent from an older one): one image per row, no face read per
+  row. The SDK passes it through as served; `BoardEntry` and `NationContributor` are now declared, and
+  `Progress.boards`, `nations` and `nation` return them (`entries`, `topContributors`, `contributors`).
+
 ## 0.46.1 (2026-12-30)
 
 Lists that load themselves, a wishlist that never shows 0 when it could not be read, and the web side of com.tygazen's

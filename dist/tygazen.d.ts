@@ -603,6 +603,43 @@ export type ProgressResult<T = Record<string, unknown>> =
   | ({ ok: true; /** The HTTP status, unless the answer carries its own `status` word (clanJoin, clanSeat). */ status?: number | string; /** Always the HTTP status. */ httpStatus?: number } & T)
   | ProgressError;
 
+/**
+ * One row of a board page (`entries` on TygaZen.Progress.boards), as the hub serves it; a title's own
+ * dimensions and fields ride on the row too. Unity: LeaderboardEntry. Key your rows on `personaKey`, never on `handle`.
+ */
+export interface BoardEntry {
+  rank: number;
+  /** On a read among friends (`friendsOf`): the place on the WHOLE board; `rank` is the place among friends. */
+  globalRank?: number;
+  /** The immutable id. Join on this, never on displayName or clan. */
+  personaKey: string;
+  /** The member's hub handle, or null for a key with no member. Draw it, else displayName. */
+  handle: string | null;
+  displayName: string | null;
+  /** The member's hub face on the CDN, or null for a key with no member (game center 1.0.599 and later; absent before).
+   *  One image per row: no face read per row. */
+  avatarUrl?: string | null;
+  score: number;
+  country: string | null;
+  clan: string | null;
+  /** True for a seeded row: for YOUR records, never a badge. */
+  seeded: boolean;
+  [key: string]: unknown;
+}
+
+/** One player inside a nation, best first (`topContributors` on nations, `contributors` on nation). Unity: NationContributor. */
+export interface NationContributor {
+  rank: number;
+  personaKey: string;
+  handle: string | null;
+  displayName: string | null;
+  /** The member's hub face on the CDN, or null for a player with no face. */
+  avatarUrl: string | null;
+  contributed: number;
+  seeded: boolean;
+  [key: string]: unknown;
+}
+
 export interface ProgressOptions {
   /** Whatever the TITLE declares, e.g. `season`. Not a fixed enum. */
   window?: string;
@@ -1383,16 +1420,16 @@ export declare const TygaZen: {
    */
   Progress: {
     /** One page of a board. `boardKey` and `window` are whatever the title declares. */
-    boards(boardKey: string, opts?: ProgressOptions): Promise<ProgressResult>;
+    boards(boardKey: string, opts?: ProgressOptions): Promise<ProgressResult<{ entries?: BoardEntry[] } & Record<string, unknown>>>;
     /** Per-country totals. Each country sums its players' BEST runs, not every run. */
-    nations(boardKey: string, opts?: NationsOptions): Promise<ProgressResult>;
+    nations(boardKey: string, opts?: NationsOptions): Promise<ProgressResult<{ nations?: Array<{ topContributors?: NationContributor[] } & Record<string, unknown>> } & Record<string, unknown>>>;
     /**
      * ONE nation: { country, nationalScore, nationRank, countries, runners, topScore, seededCount,
      * count, contributors, me, paging, earnCap, versusNations }, served as the hub sends it
      * (`me.today` is the day's meter under an earn cap). `country` is two letters, either case;
      * anything else answers `country-required` and sends nothing. Unity: Progress.Nation.
      */
-    nation(boardKey: string, country: string, opts?: NationOptions): Promise<ProgressResult>;
+    nation(boardKey: string, country: string, opts?: NationOptions): Promise<ProgressResult<{ contributors?: NationContributor[] } & Record<string, unknown>>>;
     /** The boards this title declares, so a client discovers rather than hard-codes. */
     boardList(opts?: ProgressOptions): Promise<ProgressResult>;
     /** This title's achievement definitions — not one player's awards. */

@@ -240,6 +240,58 @@ pixel recipe is nested at **`avatar.config.pixel`** (`{ seed, parts, colors }`, 
 `fromConfig` takes) and the baked 3D body at **`avatar.body3d`** — `avatar.config` itself is
 the whole avatar config (`family`, `pixel`, `layers`, `spine`), not the pixel recipe directly.
 
+## Your own UI: wishlist and founders as data
+
+The SDK's screens (`Wishlist.mount`, `Founders.mount`) are optional. A game that draws its own UI (as Cropsicles does)
+reads the same data and draws it however it likes. Every call is async and answers `{ ok: false, error }` on a failure
+(`isFounder` answers false); a refused call sends nothing. The names are com.tygazen's (`TygaZen.Wishlist.Count` and so
+on) in camel case.
+
+**Wishlist** (no key: the title is `titleSlug`; a page must be on one of the title's registered origins)
+
+| Call | What it gives you |
+|---|---|
+| `Wishlist.count()` | `count` (= `confirmed`), `goal`, `milestones[]` (`at`, `gate`, `reward`, `reached`), `next` |
+| `Wishlist.tree(node?, { viewer, cursor, limit })` | one node (none = the root): `node`, `path`, `children`, `harvesters[]` (each with `founder`, and `you` on a keyed read), `totals`, `copy`, `paging { limit, nextCursor, hasMore }`; the next page of supporters is `{ cursor: paging.nextCursor }` while `paging.hasMore`; `limit` at most 200 (hub default 60) |
+| `Wishlist.me(id)` | one signup's page by the 10-hex id `signup` answered: `me`, `shareUrl`, `branch[]`, `totals` |
+| `Wishlist.signup(email, opts?)` | double opt-in: `status` `'pending'` (`mailed`) then `'confirmed'`; `id`. opts: `country`, `source`, `ref`, `handle`, `planted` |
+| `Wishlist.signupMember(personaKey, opts?)` | one tap for a signed-in Tygazen: the hub mails their own address; `sentTo` is masked |
+
+`viewer` (a signed-in member's personaKey) makes the tree read keyed through `wishlistProxyUrl`, so their own row carries
+`you`; a guest leaves it out.
+
+**Founders**
+
+| Call | What it gives you |
+|---|---|
+| `Founders.of(personaKey)` | `{ tier, since, titles }` for a founder or recruiter, else null |
+| `Founders.isFounder(personaKey)` | true or false (false for any failed read) |
+| `Founders.standing(personaKey)` | the whole standing block |
+| `Founders.wall({ order, limit, cursor, test })` | a page: `count { founders, recruiters, total }`, `rows[]` (`personaKey`, `handle`, `avatarUrl`, `country`, `tier`, `since`), `copy`; the next page is `{ cursor: w.nextCursor }` until it is null |
+| `Founders.lookup(personaKeys)` | `{ [pk]: { tier, since, titles } \| null }`, up to 200 keys a call (`foundersProxyUrl` or `{ gameKey }`; no keyless lookup) |
+| `Founders.setWallVisible(visible)` | the signed-in member shown on or hidden from this game's wall, at their request |
+| `Founders.badge(tier, { size })` / `Founders.badgeSvg(tier)` | the gold founder badge for your own rows, as an element or an SVG string; an empty hidden span for any other tier |
+
+```js
+const c = await TygaZen.Wishlist.count();
+if (!c.ok) goal.textContent = 'Could not read the wishlist';      // never draw 0 for a failed read
+else {
+  goal.textContent = c.goal ? `${c.count} / ${c.goal}` : String(c.count);   // the hub's numbers, as served
+  if (c.next) next.textContent = `${c.next.at}: ${c.next.reward}`;
+}
+const w = await TygaZen.Founders.wall({ limit: 50 });
+if (w.ok) for (const row of w.rows) {
+  const li = document.createElement('li');
+  li.append(row.handle, TygaZen.Founders.badge(row.tier, { size: 18 }));   // the founder badge on every founder row
+  list.append(li);
+}
+```
+
+**The copy rule.** Your own UI must still show the hub's numbers verbatim: the count, the goal and the milestones exactly
+as `count()` (or a tree's `totals`) serves them, never rounded, padded or made up, and never 0 for a read that failed. A
+founder is always shown with the founder badge (`badge` or `badgeSvg`), never a look-alike. Your own words, layout and
+look are yours; the served `copy` blocks hold the title's own lines if you want them.
+
 ## The member's profile: rename, country, display name, face (0.34.0)
 
 A member has ONE Tygazen profile, the same in every game. A game the member signed in through can
